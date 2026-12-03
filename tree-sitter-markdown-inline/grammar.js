@@ -56,8 +56,7 @@ module.exports = grammar(add_inline_rules({
         $._latex_span_start,
         $._latex_span_close,
 
-        // Token emmited when encountering opening delimiters for a leaf span
-        // e.g. a code span, that does not have a matching closing span
+        // A literal delimiter run that cannot open or close a code or LaTeX span.
         $._unclosed_span
     ],
     precedences: $ => [
@@ -121,13 +120,13 @@ module.exports = grammar(add_inline_rules({
 
         code_span: $ => seq(
             alias($._code_span_start, $.code_span_delimiter),
-            repeat(choice($._text_base, '[', ']', $._soft_line_break, $._html_tag)),
+            repeat(choice($._text_base, '[', ']', $._soft_line_break, $._html_tag, $._unclosed_span)),
             alias($._code_span_close, $.code_span_delimiter)
         ),
 
         latex_block: $ => seq(
             alias($._latex_span_start, $.latex_span_delimiter),
-            repeat(choice($._text_base, '[', ']', $._soft_line_break, $._html_tag, $.backslash_escape)),
+            repeat(choice($._text_base, '[', ']', $._soft_line_break, $._html_tag, $.backslash_escape, $._unclosed_span)),
             alias($._latex_span_close, $.latex_span_delimiter),
         ),
 
