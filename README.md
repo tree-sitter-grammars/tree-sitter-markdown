@@ -45,6 +45,7 @@ of them are on by default, these can be disabled with the environment variable
 | Pipe tables | `EXTENSION_PIPE_TABLE` | [link](https://github.github.com/gfm/#tables-extension-) | ✓ |  |
 | YAML metadata | `EXTENSION_MINUS_METADATA` | [link](https://gohugo.io/content-management/front-matter/) | ✓ |  |
 | TOML metadata | `EXTENSION_PLUS_METADATA` | [link](https://gohugo.io/content-management/front-matter/) | ✓ |  |
+| Inline LaTeX | `EXTENSION_LATEX` | [examples](tree-sitter-markdown-inline/test/corpus/extension_latex.txt) | ✓ | Dollar-delimited spans parsed as `latex_block` |
 | Tags | `EXTENSION_TAGS` | [link](https://help.obsidian.md/Editing+and+formatting/Tags#Tag+format) |  |  |
 | Wiki Link | `EXTENSION_WIKI_LINK` | [link](https://help.obsidian.md/Linking+notes+and+files/Internal+links) |  |  |
 
