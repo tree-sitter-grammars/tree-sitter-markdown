@@ -339,10 +339,15 @@ impl Default for MarkdownParser {
 }
 
 impl MarkdownParser {
-    /// Parse a slice of UTF8 text.
+    /// Parse UTF-8 input supplied by a callback, with separate options for
+    /// block and inline parsing. Use [MarkdownParser::parse] for a byte slice
+    /// with default options.
     ///
     /// # Arguments:
-    /// * `text` The UTF8-encoded text to parse.
+    /// * `callback` Receives a byte offset and the corresponding point in the
+    ///   document. Return a chunk of bytes starting at that offset, or an
+    ///   empty slice at the end of the document. Both parsing passes use
+    ///   this callback, so it may be asked for the same bytes more than once.
     /// * `old_tree` A previous syntax tree parsed from the same document.
     ///   If the text of the document has changed since `old_tree` was
     ///   created, then you must edit `old_tree` to match the new text using
