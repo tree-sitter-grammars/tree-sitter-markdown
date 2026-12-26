@@ -495,3 +495,20 @@ HTML block in a block quote, followed by a heading
         (atx_heading
           (atx_h1_marker)
           (inline))))))
+
+================================================================================
+#267 - An ATX heading with only a closing sequence has no content
+================================================================================
+# ###
+# ### text
+
+--------------------------------------------------------------------------------
+
+(document
+  (section
+    (atx_heading
+      (atx_h1_marker)))
+  (section
+    (atx_heading
+      (atx_h1_marker)
+      (inline))))

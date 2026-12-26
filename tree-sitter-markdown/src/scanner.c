@@ -18,6 +18,7 @@ typedef enum {
     ATX_H4_MARKER,
     ATX_H5_MARKER,
     ATX_H6_MARKER,
+    ATX_HEADING_CLOSE,
     SETEXT_H1_UNDERLINE,
     SETEXT_H2_UNDERLINE,
     THEMATIC_BREAK,
@@ -146,6 +147,7 @@ static const bool paragraph_interrupt_symbols[NUM_TOKEN_TYPES] = {
     true,  // ATX_H4_MARKER,
     true,  // ATX_H5_MARKER,
     true,  // ATX_H6_MARKER,
+    false, // ATX_HEADING_CLOSE,
     true,  // SETEXT_H1_UNDERLINE,
     true,  // SETEXT_H2_UNDERLINE,
     true,  // THEMATIC_BREAK,
@@ -1469,6 +1471,7 @@ static bool scan(Scanner *s, TSLexer *lexer, const bool *valid_symbols) {
     if (!(s->state & STATE_MATCHING)) {
         // Parse any preceeding whitespace and remember its length. This makes a
         // lot of parsing quite a bit easier.
+        bool has_whitespace = lexer->lookahead == ' ' || lexer->lookahead == '\t';
         for (;;) {
             if (lexer->lookahead == ' ' || lexer->lookahead == '\t') {
                 s->indentation += advance(s, lexer);
@@ -1531,7 +1534,22 @@ static bool scan(Scanner *s, TSLexer *lexer, const bool *valid_symbols) {
                 // A '>' could mark the beginning of a block quote
                 return parse_block_quote(s, lexer, valid_symbols);
             case '#':
-                // A '#' could mark a atx heading
+                // A closing sequence includes its separating whitespace and
+                // must be the last non-whitespace text on the line.
+                if (valid_symbols[ATX_HEADING_CLOSE] && has_whitespace) {
+                    while (lexer->lookahead == '#') {
+                        advance(s, lexer);
+                    }
+                    while (lexer->lookahead == ' ' || lexer->lookahead == '\t') {
+                        advance(s, lexer);
+                    }
+                    if (!at_line_end(lexer)) {
+                        return false;
+                    }
+                    lexer->result_symbol = ATX_HEADING_CLOSE;
+                    s->indentation = 0;
+                    return true;
+                }
                 return parse_atx_heading(s, lexer, valid_symbols);
             case '=':
                 // A '=' could mark a setext underline

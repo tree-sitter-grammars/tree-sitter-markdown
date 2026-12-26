@@ -137,9 +137,13 @@ export default grammar({
             optional($._atx_heading_content),
             choice($._newline, $._eof)
         )),
-        _atx_heading_content: $ => prec(1, seq(
-            optional($._whitespace),
-            field('heading_content', alias($._line, $.inline))
+        _atx_heading_content: $ => prec(1, choice(
+            $._atx_heading_close,
+            seq(
+                optional($._whitespace),
+                field('heading_content', alias($._line, $.inline)),
+                optional($._atx_heading_close)
+            )
         )),
 
         // A setext heading. The underlines are currently handled by the external scanner but maybe
@@ -552,6 +556,7 @@ export default grammar({
         $.atx_h4_marker,
         $.atx_h5_marker,
         $.atx_h6_marker,
+        $._atx_heading_close,
         $.setext_h1_underline, // setext headings do not need a `$._block_close`
         $.setext_h2_underline,
         $._thematic_break, // thematic breaks do not need a `$._block_close`
