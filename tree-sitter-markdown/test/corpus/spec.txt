@@ -771,8 +771,7 @@ Example 49 - https://github.github.com/gfm/#example-49
       (atx_h1_marker))
     (section
       (atx_heading
-        (atx_h3_marker)
-        (inline)))))
+        (atx_h3_marker)))))
 
 ================================================================================
 Example 50 - https://github.github.com/gfm/#example-50

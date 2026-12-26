@@ -2138,32 +2138,53 @@
       "type": "PREC",
       "value": 1,
       "content": {
-        "type": "SEQ",
+        "type": "CHOICE",
         "members": [
           {
-            "type": "CHOICE",
-            "members": [
-              {
-                "type": "SYMBOL",
-                "name": "_whitespace"
-              },
-              {
-                "type": "BLANK"
-              }
-            ]
+            "type": "SYMBOL",
+            "name": "_atx_heading_close"
           },
           {
-            "type": "FIELD",
-            "name": "heading_content",
-            "content": {
-              "type": "ALIAS",
-              "content": {
-                "type": "SYMBOL",
-                "name": "_line"
+            "type": "SEQ",
+            "members": [
+              {
+                "type": "CHOICE",
+                "members": [
+                  {
+                    "type": "SYMBOL",
+                    "name": "_whitespace"
+                  },
+                  {
+                    "type": "BLANK"
+                  }
+                ]
               },
-              "named": true,
-              "value": "inline"
-            }
+              {
+                "type": "FIELD",
+                "name": "heading_content",
+                "content": {
+                  "type": "ALIAS",
+                  "content": {
+                    "type": "SYMBOL",
+                    "name": "_line"
+                  },
+                  "named": true,
+                  "value": "inline"
+                }
+              },
+              {
+                "type": "CHOICE",
+                "members": [
+                  {
+                    "type": "SYMBOL",
+                    "name": "_atx_heading_close"
+                  },
+                  {
+                    "type": "BLANK"
+                  }
+                ]
+              }
+            ]
           }
         ]
       }
@@ -5641,6 +5662,10 @@
     {
       "type": "SYMBOL",
       "name": "atx_h6_marker"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_atx_heading_close"
     },
     {
       "type": "SYMBOL",
