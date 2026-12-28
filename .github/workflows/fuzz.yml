@@ -7,11 +7,16 @@ on:
       - common/common.js
       - tree-sitter-markdown*/grammar.js
       - tree-sitter-markdown*/src/scanner.c
+      - tree-sitter-markdown*/src/*.h
+      - .github/workflows/fuzz.yml
   pull_request:
     paths:
       - common/common.js
       - tree-sitter-markdown*/grammar.js
       - tree-sitter-markdown*/src/scanner.c
+      - tree-sitter-markdown*/src/*.h
+      - .github/workflows/fuzz.yml
+  workflow_dispatch:
 
 concurrency:
   group: ${{github.workflow}}-${{github.ref}}
