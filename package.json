@@ -2,6 +2,7 @@
   "name": "@tree-sitter-grammars/tree-sitter-markdown",
   "version": "0.5.4",
   "description": "Markdown grammar for tree-sitter",
+  "type": "module",
   "repository": "github:tree-sitter-grammars/tree-sitter-markdown",
   "license": "MIT",
   "main": "bindings/node",
@@ -32,13 +33,14 @@
   },
   "devDependencies": {
     "prebuildify": "^6.0.1",
-    "tree-sitter-cli": "^0.24.3"
+    "tree-sitter": "^0.25.0",
+    "tree-sitter-cli": "^0.27.3"
   },
   "peerDependencies": {
-    "tree-sitter": "^0.21.1"
+    "tree-sitter": "^0.25.0"
   },
   "peerDependenciesMeta": {
-    "tree_sitter": {
+    "tree-sitter": {
       "optional": true
     }
   },

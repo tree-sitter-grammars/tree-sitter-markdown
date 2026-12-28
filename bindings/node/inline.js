@@ -1,1 +1,3 @@
-module.exports = require(".").inline;
+import binding from "./index.js";
+
+export default binding.inline;

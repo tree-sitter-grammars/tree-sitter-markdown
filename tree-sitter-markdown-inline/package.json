@@ -1,4 +1,5 @@
 {
+  "type": "module",
   "main": "../bindings/node/inline.js",
   "private": true,
   "scripts": {

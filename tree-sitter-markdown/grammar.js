@@ -4,13 +4,13 @@
 
 /// <reference types="tree-sitter-cli/dsl" />
 
-const common = require('../common/common');
+import * as common from '../common/common.js';
 
 const PRECEDENCE_LEVEL_LINK = common.PRECEDENCE_LEVEL_LINK;
 
 const PUNCTUATION_CHARACTERS_REGEX = '!-/:-@\\[-`\\{-~';
 
-module.exports = grammar({
+export default grammar({
     name: 'markdown',
 
     rules: {

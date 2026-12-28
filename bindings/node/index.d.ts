@@ -18,19 +18,7 @@ type NodeInfo =
       children: ChildNode[];
     });
 
-/**
- * The tree-sitter language object for this grammar.
- *
- * @see {@linkcode https://tree-sitter.github.io/node-tree-sitter/interfaces/Parser.Language.html Parser.Language}
- *
- * @example
- * import Parser from "tree-sitter";
- * import Markdown from "tree-sitter-markdown";
- *
- * const parser = new Parser();
- * parser.setLanguage(Markdown);
- */
-declare const binding: {
+type Language = {
   /**
    * The inner language object.
    * @private
@@ -49,12 +37,26 @@ declare const binding: {
 
   /** The language injection query for this grammar. */
   INJECTIONS_QUERY?: string;
+};
 
-  /** The local variable query for this grammar. */
-  LOCALS_QUERY?: string;
-
-  /** The symbol tagging query for this grammar. */
-  TAGS_QUERY?: string;
+/**
+ * The tree-sitter language object for this grammar.
+ *
+ * @see {@linkcode https://tree-sitter.github.io/node-tree-sitter/interfaces/Parser.Language.html Parser.Language}
+ *
+ * @example
+ * import Parser from "tree-sitter";
+ * import Markdown from "@tree-sitter-grammars/tree-sitter-markdown";
+ *
+ * const parser = new Parser();
+ * parser.setLanguage(Markdown);
+ *
+ * const inlineParser = new Parser();
+ * inlineParser.setLanguage(Markdown.inline);
+ */
+declare const binding: Language & {
+  /** The language object for the inline grammar. */
+  inline: Language;
 };
 
 export default binding;

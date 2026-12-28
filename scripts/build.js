@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 
-const { execSync } = require("child_process");
-const { join } = require("path");
+import { execSync } from "node:child_process";
+import { join } from "node:path";
 
 for (const dir of ["tree-sitter-markdown", "tree-sitter-markdown-inline"]) {
   console.log(`building ${dir}`);
   execSync("tree-sitter generate", {
     stdio: "inherit",
-    cwd: join(__dirname, "..", dir)
+    cwd: join(import.meta.dirname, "..", dir)
   });
 }
