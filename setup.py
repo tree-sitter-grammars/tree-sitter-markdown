@@ -45,9 +45,10 @@ class BdistWheel(bdist_wheel):
 class EggInfo(egg_info):
     def find_sources(self):
         super().find_sources()
-        self.filelist.recursive_include("queries", "*.scm")
-        self.filelist.include("tree-sitter-markdown/src/tree_sitter/*.h")
-        self.filelist.include("tree-sitter-markdown-inline/src/tree_sitter/*.h")
+        for parser in ("tree-sitter-markdown", "tree-sitter-markdown-inline"):
+            self.filelist.recursive_include(f"{parser}/queries", "*.scm")
+            self.filelist.include(f"{parser}/src/*.c")
+            self.filelist.include(f"{parser}/src/tree_sitter/*.h")
 
 
 setup(
@@ -71,8 +72,8 @@ setup(
                 ("TREE_SITTER_HIDE_SYMBOLS", None),
             ],
             include_dirs=[
-                "tree-sitter-markdown/src"
-                "tree-sitter-markdown-inline/src"
+                "tree-sitter-markdown/src",
+                "tree-sitter-markdown-inline/src",
             ],
             py_limited_api=not get_config_var("Py_GIL_DISABLED"),
         )

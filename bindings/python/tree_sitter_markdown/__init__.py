@@ -16,13 +16,13 @@ def _get_query(name, file):
 
 def __getattr__(name):
     if name == "HIGHLIGHTS_QUERY":
-        return _get_query("HIGHLIGHTS_QUERY", "tree-sitter-markdown/queries/highlights.scm")
+        return _get_query("HIGHLIGHTS_QUERY", "queries/markdown/highlights.scm")
     if name == "INJECTIONS_QUERY":
-        return _get_query("INJECTIONS_QUERY", "tree-sitter-markdown/queries/injections.scm")
-    if name == "LOCALS_QUERY":
-        return _get_query("LOCALS_QUERY", "queries/locals.scm")
-    if name == "TAGS_QUERY":
-        return _get_query("TAGS_QUERY", "queries/tags.scm")
+        return _get_query("INJECTIONS_QUERY", "queries/markdown/injections.scm")
+    if name == "INLINE_HIGHLIGHTS_QUERY":
+        return _get_query("INLINE_HIGHLIGHTS_QUERY", "queries/markdown_inline/highlights.scm")
+    if name == "INLINE_INJECTIONS_QUERY":
+        return _get_query("INLINE_INJECTIONS_QUERY", "queries/markdown_inline/injections.scm")
 
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
@@ -32,8 +32,8 @@ __all__ = [
     "inline_language",
     "HIGHLIGHTS_QUERY",
     "INJECTIONS_QUERY",
-    "LOCALS_QUERY",
-    "TAGS_QUERY",
+    "INLINE_HIGHLIGHTS_QUERY",
+    "INLINE_INJECTIONS_QUERY",
 ]
 
 
