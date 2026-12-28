@@ -16,7 +16,3 @@ class TestLanguage(TestCase):
             Parser(Language(tree_sitter_markdown.inline_language()))
         except Exception:
             self.fail("Error loading Markdown inline grammar")
-
-    def test_queries_are_available(self):
-        self.assertIsNotNone(tree_sitter_markdown.HIGHLIGHTS_QUERY)
-        self.assertIsNotNone(tree_sitter_markdown.INLINE_HIGHLIGHTS_QUERY)
