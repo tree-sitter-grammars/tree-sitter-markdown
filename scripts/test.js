@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
-const { execSync } = require("child_process");
-const { join } = require("path");
+import { execSync } from "node:child_process";
+import { join } from "node:path";
 
 const parsers = ["tree-sitter-markdown", "tree-sitter-markdown-inline"];
 
@@ -10,7 +10,7 @@ for (const dir of parsers) {
   try {
     execSync("tree-sitter test", {
       stdio: "inherit",
-      cwd: join(__dirname, "..", dir)
+      cwd: join(import.meta.dirname, "..", dir)
     });
   } catch(error) {
     process.exitCode |= parsers.indexOf(dir) + 1;

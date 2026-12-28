@@ -8,30 +8,22 @@ const binding = typeof process.versions.bun === "string"
   ? await import(`${root}/prebuilds/${process.platform}-${process.arch}/tree-sitter-markdown.node`)
   : (await import("node-gyp-build")).default(root);
 
-try {
-  const nodeTypes = await import(`${root}/src/node-types.json`, { with: { type: "json" } });
-  binding.nodeTypeInfo = nodeTypes.default;
-} catch { }
+for (const [language, dir] of [[binding, "tree-sitter-markdown"], [binding.inline, "tree-sitter-markdown-inline"]]) {
+  language.nodeTypeInfo = JSON.parse(readFileSync(`${root}/${dir}/src/node-types.json`, "utf8"));
 
-const queries = [
-  ["HIGHLIGHTS_QUERY", `${root}/tree-sitter-markdown/queries/highlights.scm`],
-  ["INJECTIONS_QUERY", `${root}/tree-sitter-markdown/queries/injections.scm`],
-  ["LOCALS_QUERY", `${root}/queries/locals.scm`],
-  ["TAGS_QUERY", `${root}/queries/tags.scm`],
-];
-
-for (const [prop, path] of queries) {
-  Object.defineProperty(binding, prop, {
-    configurable: true,
-    enumerable: true,
-    get() {
-      delete binding[prop];
-      try {
-        binding[prop] = readFileSync(path, "utf8");
-      } catch { }
-      return binding[prop];
-    }
-  });
+  for (const [prop, file] of [["HIGHLIGHTS_QUERY", "highlights.scm"], ["INJECTIONS_QUERY", "injections.scm"]]) {
+    Object.defineProperty(language, prop, {
+      configurable: true,
+      enumerable: true,
+      get() {
+        delete language[prop];
+        try {
+          language[prop] = readFileSync(`${root}/${dir}/queries/${file}`, "utf8");
+        } catch { }
+        return language[prop];
+      }
+    });
+  }
 }
 
 export default binding;

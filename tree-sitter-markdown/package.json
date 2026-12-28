@@ -1,4 +1,5 @@
 {
+  "type": "module",
   "main": "../bindings/node/index.js",
   "private": true,
   "scripts": {

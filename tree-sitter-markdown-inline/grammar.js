@@ -4,7 +4,7 @@
 
 /// <reference types="tree-sitter-cli/dsl" />
 
-const common = require('../common/common');
+import * as common from '../common/common.js';
 
 // Levels used for dynmic precedence. Ideally
 // n * PRECEDENCE_LEVEL_EMPHASIS > PRECEDENCE_LEVEL_LINK for any n, so maybe the
@@ -22,7 +22,7 @@ const PUNCTUATION_CHARACTERS_REGEX = '!-/:-@\\[-`\\{-~';
 // Notice the call to `add_inline_rules` which generates some additional rules related to parsing
 // inline contents in different contexts.
 // !!!
-module.exports = grammar(add_inline_rules({
+export default grammar(add_inline_rules({
     name: 'markdown_inline',
 
     externals: $ => [
