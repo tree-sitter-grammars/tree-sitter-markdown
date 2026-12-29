@@ -461,13 +461,13 @@ export default grammar({
             _pipe_table_delimiter: $ => seq(
                 optional($._whitespace),
                 $.pipe_table_delimiter_cell,
-                optional($._whitespace),
             ),
 
             pipe_table_delimiter_cell: $ => seq(
                 optional(alias(':', $.pipe_table_align_left)),
                 repeat1('-'),
                 optional(alias(':', $.pipe_table_align_right)),
+                optional($._whitespace),
             ),
 
             // An empty cell has to follow a pipe, as a pipe at the start of a row does not end
