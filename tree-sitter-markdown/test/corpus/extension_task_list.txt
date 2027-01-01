@@ -78,3 +78,65 @@ task list item marker … the letter x in either lowercase or UPPERCASE
         (task_list_marker_checked)
         (paragraph
           (inline))))))
+
+================================================================================
+Checked task marker text can label a reference definition
+================================================================================
+[x]: /url
+
+[x]
+
+[X]: /other
+---
+
+--------------------------------------------------------------------------------
+
+(document
+  (section
+    (link_reference_definition
+      (link_label)
+      (link_destination))
+    (paragraph
+      (inline))
+    (link_reference_definition
+      (link_label)
+      (link_destination))
+    (thematic_break)))
+
+================================================================================
+Distinguish a task marker from a reference label inside lists
+================================================================================
+- [X] a task
+- [x]: /url
+
+--------------------------------------------------------------------------------
+
+(document
+  (section
+    (list
+      (list_item
+        (list_marker_minus)
+        (task_list_marker_checked)
+        (paragraph
+          (inline)))
+      (list_item
+        (list_marker_minus)
+        (link_reference_definition
+          (link_label)
+          (link_destination))))))
+
+================================================================================
+An incomplete reference definition with a task marker label stays a paragraph
+================================================================================
+[x]:
+
+[X]: not a destination
+
+--------------------------------------------------------------------------------
+
+(document
+  (section
+    (paragraph
+      (inline))
+    (paragraph
+      (inline))))
