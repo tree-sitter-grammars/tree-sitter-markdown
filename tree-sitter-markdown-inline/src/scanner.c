@@ -1,4 +1,5 @@
 #include "tree_sitter/parser.h"
+#include <string.h>
 
 #ifdef _MSC_VER
 #define UNUSED
@@ -58,8 +59,8 @@ static bool error(TSLexer *lexer) {
 typedef struct {
     // Parser state flags
     uint8_t state;
-    uint8_t code_span_delimiter_length;
-    uint8_t latex_span_delimiter_length;
+    // Code and LaTeX spans cannot nest inside one another.
+    uint32_t span_delimiter_length;
     // The number of characters remaining in the currrent emphasis delimiter
     // run.
     uint8_t num_emphasis_delimiters_left;
@@ -70,8 +71,8 @@ typedef struct {
 static unsigned serialize(Scanner *s, char *buffer) {
     unsigned size = 0;
     buffer[size++] = (char)s->state;
-    buffer[size++] = (char)s->code_span_delimiter_length;
-    buffer[size++] = (char)s->latex_span_delimiter_length;
+    memcpy(buffer + size, &s->span_delimiter_length, sizeof(s->span_delimiter_length));
+    size += sizeof(s->span_delimiter_length);
     buffer[size++] = (char)s->num_emphasis_delimiters_left;
     return size;
 }
@@ -80,33 +81,39 @@ static unsigned serialize(Scanner *s, char *buffer) {
 // `serizalize` and `deserialize` should be fully symmetric.
 static void deserialize(Scanner *s, const char *buffer, unsigned length) {
     s->state = 0;
-    s->code_span_delimiter_length = 0;
-    s->latex_span_delimiter_length = 0;
+    s->span_delimiter_length = 0;
     s->num_emphasis_delimiters_left = 0;
     if (length > 0) {
         size_t size = 0;
         s->state = (uint8_t)buffer[size++];
-        s->code_span_delimiter_length = (uint8_t)buffer[size++];
-        s->latex_span_delimiter_length = (uint8_t)buffer[size++];
+        memcpy(&s->span_delimiter_length, buffer + size, sizeof(s->span_delimiter_length));
+        size += sizeof(s->span_delimiter_length);
         s->num_emphasis_delimiters_left = (uint8_t)buffer[size++];
     }
 }
 
-static bool parse_leaf_delimiter(TSLexer *lexer, uint8_t *delimiter_length,
+static bool parse_leaf_delimiter(TSLexer *lexer, uint32_t *delimiter_length,
                                  const bool *valid_symbols,
                                  const char delimiter,
                                  const TokenType open_token,
                                  const TokenType close_token) {
-    uint8_t level = 0;
+    uint32_t level = 0;
     while (lexer->lookahead == delimiter) {
         lexer->advance(lexer, false);
         level++;
     }
     lexer->mark_end(lexer);
-    if (level == *delimiter_length && valid_symbols[close_token]) {
-        *delimiter_length = 0;
-        lexer->result_symbol = close_token;
-        return true;
+    if (valid_symbols[close_token]) {
+        if (level == *delimiter_length) {
+            *delimiter_length = 0;
+            lexer->result_symbol = close_token;
+            return true;
+        }
+        // A suffix of a longer run cannot close the span either.
+        if (level > *delimiter_length && valid_symbols[UNCLOSED_SPAN]) {
+            lexer->result_symbol = UNCLOSED_SPAN;
+            return true;
+        }
     }
     if (valid_symbols[open_token]) {
         // Parse ahead to check if there is a closing delimiter
@@ -138,14 +145,14 @@ static bool parse_leaf_delimiter(TSLexer *lexer, uint8_t *delimiter_length,
 
 static bool parse_backtick(Scanner *s, TSLexer *lexer,
                            const bool *valid_symbols) {
-    return parse_leaf_delimiter(lexer, &s->code_span_delimiter_length,
+    return parse_leaf_delimiter(lexer, &s->span_delimiter_length,
                                 valid_symbols, '`', CODE_SPAN_START,
                                 CODE_SPAN_CLOSE);
 }
 
 static bool parse_dollar(Scanner *s, TSLexer *lexer,
                          const bool *valid_symbols) {
-    return parse_leaf_delimiter(lexer, &s->latex_span_delimiter_length,
+    return parse_leaf_delimiter(lexer, &s->span_delimiter_length,
                                 valid_symbols, '$', LATEX_SPAN_START,
                                 LATEX_SPAN_CLOSE);
 }

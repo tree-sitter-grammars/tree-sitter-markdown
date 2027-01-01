@@ -73,3 +73,21 @@ $Hello\$th*er*e$
     (latex_span_delimiter)
     (backslash_escape)
     (latex_span_delimiter)))
+
+================================================================================
+A longer dollar run inside a LaTeX span
+================================================================================
+$a$$b$ *outside* $c$
+
+--------------------------------------------------------------------------------
+
+(inline
+  (latex_block
+    (latex_span_delimiter)
+    (latex_span_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (latex_block
+    (latex_span_delimiter)
+    (latex_span_delimiter)))
