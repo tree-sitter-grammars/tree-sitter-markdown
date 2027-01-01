@@ -6,6 +6,8 @@
 
 import * as common from '../common/common.js';
 
+const CHECKED_TASK_MARKER = /\[[xX]\]/;
+
 const PRECEDENCE_LEVEL_LINK = common.PRECEDENCE_LEVEL_LINK;
 
 const PUNCTUATION_CHARACTERS_REGEX = '!-/:-@\\[-`\\{-~';
@@ -24,6 +26,11 @@ export default grammar({
         ),
 
         ...common.rules,
+        // With task lists enabled, _word can consume [x] or [X] as a single token.
+        // A reference definition must be able to use that same token as its label.
+        ...(common.EXTENSION_TASK_LIST ? {
+            link_label: $ => choice(common.rules.link_label($), CHECKED_TASK_MARKER),
+        } : {}),
         _last_token_punctuation: $ => choice(), // needed for compatability with common rules
 
         // BLOCK STRUCTURE
@@ -393,7 +400,7 @@ export default grammar({
         _word: $ => choice(
             new RegExp('[^' + PUNCTUATION_CHARACTERS_REGEX + ' \\t\\n\\r]+'),
             common.EXTENSION_TASK_LIST ? choice(
-                /\[[xX]\]/,
+                CHECKED_TASK_MARKER,
                 /\[[ \t]\]/,
             ) : choice()
         ),
@@ -401,7 +408,7 @@ export default grammar({
         _whitespace: $ => /[ \t]+/,
 
         ...(common.EXTENSION_TASK_LIST ? {
-            task_list_marker_checked: $ => prec(1, /\[[xX]\]/),
+            task_list_marker_checked: $ => prec(1, CHECKED_TASK_MARKER),
             task_list_marker_unchecked: $ => prec(1, /\[[ \t]\]/),
         } : {}),
 
@@ -589,6 +596,7 @@ export default grammar({
     conflicts: $ => [
         [$.link_reference_definition],
         [$.link_label, $._line],
+        ...(common.EXTENSION_TASK_LIST ? [[$.link_label, $._word]] : []),
         [$.link_reference_definition, $._line],
     ],
     extras: $ => [],
