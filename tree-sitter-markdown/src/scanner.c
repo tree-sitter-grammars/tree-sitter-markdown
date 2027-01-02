@@ -1615,6 +1615,10 @@ static bool scan(Scanner *s, TSLexer *lexer, const bool *valid_symbols) {
                 }
             }
             bool all_will_be_matched = s->matched == s->open_blocks.size;
+            // The markers of the open blocks can be followed by whitespace
+            while (lexer->lookahead == ' ' || lexer->lookahead == '\t') {
+                s->indentation += advance(s, lexer);
+            }
             // A table ends at the same blocks as a paragraph, but not at the
             // start of another table, since a row can look like a delimiter
             // row. A line with only a `|` ends the table like a blank line.
