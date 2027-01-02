@@ -292,3 +292,52 @@ b
       (block_continuation))
     (paragraph
       (inline))))
+
+================================================================================
+HTML blocks that start with a heading or `search` tag interrupt a paragraph
+================================================================================
+a
+<h1>b</h1>
+
+c
+<search>
+
+d
+<source>
+
+--------------------------------------------------------------------------------
+
+(document
+  (section
+    (paragraph
+      (inline))
+    (html_block
+      (block_continuation))
+    (paragraph
+      (inline))
+    (html_block
+      (block_continuation))
+    (paragraph
+      (inline))))
+
+================================================================================
+An HTML block that starts with a `textarea` tag contains blank lines
+================================================================================
+<textarea>
+
+*a*
+
+</textarea>
+b
+
+--------------------------------------------------------------------------------
+
+(document
+  (section
+    (html_block
+      (block_continuation)
+      (block_continuation)
+      (block_continuation)
+      (block_continuation))
+    (paragraph
+      (inline))))
