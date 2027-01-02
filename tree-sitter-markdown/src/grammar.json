@@ -3782,7 +3782,7 @@
       "members": [
         {
           "type": "SYMBOL",
-          "name": "_word"
+          "name": "_text_word"
         },
         {
           "type": "SYMBOL",
@@ -5016,12 +5016,16 @@
         }
       }
     },
+    "_text_word": {
+      "type": "PATTERN",
+      "value": "[^!-/:-@\\[-`\\{-~ \\t\\n\\r]+"
+    },
     "_word": {
       "type": "CHOICE",
       "members": [
         {
-          "type": "PATTERN",
-          "value": "[^!-/:-@\\[-`\\{-~ \\t\\n\\r]+"
+          "type": "SYMBOL",
+          "name": "_text_word"
         },
         {
           "type": "CHOICE",

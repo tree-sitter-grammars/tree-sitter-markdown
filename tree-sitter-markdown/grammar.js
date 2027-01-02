@@ -290,7 +290,7 @@ export default grammar({
             ))),
             choice($._newline, $._soft_line_break, $._eof),
         )),
-        _text_inline_no_link: $ => choice($._word, $._whitespace, common.punctuation_without($, ['[', ']'])),
+        _text_inline_no_link: $ => choice($._text_word, $._whitespace, common.punctuation_without($, ['[', ']'])),
 
         // A paragraph. The parsing tactic for deciding when a paragraph ends is as follows:
         // on every newline inside a paragraph a conflict is triggered manually using
@@ -432,8 +432,9 @@ export default grammar({
         ),
         // Some symbols get parsed as single tokens so that html blocks get detected properly
         _line: $ => prec.right(repeat1(choice($._word, $._whitespace, common.punctuation_without($, [])))),
+        _text_word: $ => new RegExp('[^' + PUNCTUATION_CHARACTERS_REGEX + ' \\t\\n\\r]+'),
         _word: $ => choice(
-            new RegExp('[^' + PUNCTUATION_CHARACTERS_REGEX + ' \\t\\n\\r]+'),
+            $._text_word,
             common.EXTENSION_TASK_LIST ? choice(
                 CHECKED_TASK_MARKER,
                 /\[[ \t]\]/,
