@@ -532,3 +532,37 @@ A row with an empty cell is not a delimiter row
   (section
     (paragraph
       (inline))))
+
+================================================================================
+A delimiter row of one column without a closing pipe
+================================================================================
+| a |
+| -
+| b |
+
+--------------------------------------------------------------------------------
+
+(document
+  (section
+    (pipe_table
+      (pipe_table_header
+        (pipe_table_cell))
+      (pipe_table_delimiter_row
+        (pipe_table_delimiter_cell))
+      (pipe_table_row
+        (pipe_table_cell)))))
+
+================================================================================
+A line of only `-` is not a delimiter row
+================================================================================
+| a |
+-
+
+--------------------------------------------------------------------------------
+
+(document
+  (section
+    (setext_heading
+      (paragraph
+        (inline))
+      (setext_h2_underline))))
