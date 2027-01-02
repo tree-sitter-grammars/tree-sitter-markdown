@@ -212,9 +212,9 @@ static bool opens_block(TokenType token) {
     }
 }
 
-// The serialized state is 5 bytes followed by the open blocks. No new blocks
+// The serialized state is 7 bytes followed by the open blocks. No new blocks
 // are opened once there are this many.
-#define MAX_OPEN_BLOCKS ((TREE_SITTER_SERIALIZATION_BUFFER_SIZE - 5) / sizeof(Block))
+#define MAX_OPEN_BLOCKS ((TREE_SITTER_SERIALIZATION_BUFFER_SIZE - 7) / sizeof(Block))
 
 // State bitflags used with `Scanner.state`
 
@@ -254,11 +254,11 @@ typedef struct {
     uint8_t matched;
     // Consumed but "unused" indentation. Sometimes a tab needs to be "split" to
     // be used in multiple tokens.
-    uint8_t indentation;
+    uint16_t indentation;
     // The current column. Used to decide how many spaces a tab should equal
     uint8_t column;
     // The delimiter length of the currently open fenced code block
-    uint8_t fenced_code_block_delimiter_length;
+    uint16_t fenced_code_block_delimiter_length;
 
     bool simulate;
 } Scanner;
@@ -285,9 +285,12 @@ static unsigned serialize(Scanner *s, char *buffer) {
     unsigned size = 0;
     buffer[size++] = (char)s->state;
     buffer[size++] = (char)s->matched;
-    buffer[size++] = (char)s->indentation;
     buffer[size++] = (char)s->column;
-    buffer[size++] = (char)s->fenced_code_block_delimiter_length;
+    memcpy(&buffer[size], &s->indentation, sizeof(s->indentation));
+    size += sizeof(s->indentation);
+    memcpy(&buffer[size], &s->fenced_code_block_delimiter_length,
+           sizeof(s->fenced_code_block_delimiter_length));
+    size += sizeof(s->fenced_code_block_delimiter_length);
     size_t blocks_count = s->open_blocks.size;
     size_t max_blocks_count = (TREE_SITTER_SERIALIZATION_BUFFER_SIZE - size) / sizeof(Block);
     if (blocks_count > max_blocks_count) {
@@ -315,9 +318,12 @@ static void deserialize(Scanner *s, const char *buffer, unsigned length) {
         size_t size = 0;
         s->state = (uint8_t)buffer[size++];
         s->matched = (uint8_t)buffer[size++];
-        s->indentation = (uint8_t)buffer[size++];
         s->column = (uint8_t)buffer[size++];
-        s->fenced_code_block_delimiter_length = (uint8_t)buffer[size++];
+        memcpy(&s->indentation, &buffer[size], sizeof(s->indentation));
+        size += sizeof(s->indentation);
+        memcpy(&s->fenced_code_block_delimiter_length, &buffer[size],
+               sizeof(s->fenced_code_block_delimiter_length));
+        size += sizeof(s->fenced_code_block_delimiter_length);
         size_t blocks_size = length - size;
         if (blocks_size > 0) {
             size_t blocks_count = blocks_size / sizeof(Block);
@@ -467,7 +473,7 @@ static bool parse_fenced_code_block(Scanner *s, const char delimiter,
         return false;
     }
     // count the number of backticks
-    uint8_t level = 0;
+    uint16_t level = 0;
     while (lexer->lookahead == delimiter) {
         advance(s, lexer);
         level++;
@@ -545,7 +551,7 @@ static bool parse_star(Scanner *s, TSLexer *lexer, const bool *valid_symbols) {
     size_t star_count = 1;
     // Also remember how many stars there are before the first whitespace...
     // ...and how many spaces follow the first star.
-    uint8_t extra_indentation = 0;
+    uint16_t extra_indentation = 0;
     for (;;) {
         if (lexer->lookahead == '*') {
             if (star_count == 1 && extra_indentation >= 1 &&
@@ -608,7 +614,7 @@ static bool parse_star(Scanner *s, TSLexer *lexer, const bool *valid_symbols) {
             // Otherwise the indentation level is just the indentation of the
             // list marker. We keep the indentation after the list marker for
             // later blocks.
-            uint8_t temp = s->indentation;
+            uint16_t temp = s->indentation;
             s->indentation = extra_indentation;
             extra_indentation = temp;
         }
@@ -774,7 +780,7 @@ static bool parse_plus(Scanner *s, TSLexer *lexer, const bool *valid_symbols) {
                 }
             }
         } else {
-            uint8_t extra_indentation = 0;
+            uint16_t extra_indentation = 0;
             while (lexer->lookahead == ' ' || lexer->lookahead == '\t') {
                 extra_indentation += advance(s, lexer);
             }
@@ -796,7 +802,7 @@ static bool parse_plus(Scanner *s, TSLexer *lexer, const bool *valid_symbols) {
                     extra_indentation += s->indentation;
                     s->indentation = 0;
                 } else {
-                    uint8_t temp = s->indentation;
+                    uint16_t temp = s->indentation;
                     s->indentation = extra_indentation;
                     extra_indentation = temp;
                 }
@@ -838,7 +844,7 @@ static bool parse_ordered_list_marker(Scanner *s, TSLexer *lexer,
                 parenthesis = true;
             }
             if (dot || parenthesis) {
-                uint8_t extra_indentation = 0;
+                uint16_t extra_indentation = 0;
                 while (lexer->lookahead == ' ' || lexer->lookahead == '\t') {
                     extra_indentation += advance(s, lexer);
                 }
@@ -859,7 +865,7 @@ static bool parse_ordered_list_marker(Scanner *s, TSLexer *lexer,
                         extra_indentation += s->indentation;
                         s->indentation = 0;
                     } else {
-                        uint8_t temp = s->indentation;
+                        uint16_t temp = s->indentation;
                         s->indentation = extra_indentation;
                         extra_indentation = temp;
                     }
@@ -884,7 +890,7 @@ static bool parse_minus(Scanner *s, TSLexer *lexer, const bool *valid_symbols) {
         bool whitespace_after_minus = false;
         bool minus_after_whitespace = false;
         size_t minus_count = 0;
-        uint8_t extra_indentation = 0;
+        uint16_t extra_indentation = 0;
 
         for (;;) {
             if (lexer->lookahead == '-') {
@@ -944,7 +950,7 @@ static bool parse_minus(Scanner *s, TSLexer *lexer, const bool *valid_symbols) {
                 extra_indentation += s->indentation;
                 s->indentation = 0;
             } else {
-                uint8_t temp = s->indentation;
+                uint16_t temp = s->indentation;
                 s->indentation = extra_indentation;
                 extra_indentation = temp;
             }
