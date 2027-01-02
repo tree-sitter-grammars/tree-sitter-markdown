@@ -417,3 +417,28 @@ b
         (block_continuation)
         (block_continuation))
       (fenced_code_block_delimiter))))
+
+================================================================================
+#233 - An HTML declaration ends at the first line that contains `>`
+================================================================================
+<!DOCTYPE html>
+
+*a*
+
+<!doctype html [
+
+<!ELEMENT b>
+c
+
+--------------------------------------------------------------------------------
+
+(document
+  (section
+    (html_block)
+    (paragraph
+      (inline))
+    (html_block
+      (block_continuation)
+      (block_continuation))
+    (paragraph
+      (inline))))
