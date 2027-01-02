@@ -1355,9 +1355,12 @@ static bool parse_pipe_table(Scanner *s, TSLexer *lexer,
         }
     }
 
-    // check if delimiter row has the same number of cells and at least one pipe
+    // check if delimiter row has the same number of cells
     size_t delimiter_cell_count = 0;
+    // a row of only `-` is a setext underline
+    bool only_minus = true;
     if (lexer->lookahead == '|') {
+        only_minus = false;
         advance(s, lexer);
     }
     for (;;) {
@@ -1369,6 +1372,7 @@ static bool parse_pipe_table(Scanner *s, TSLexer *lexer,
             break;
         }
         if (lexer->lookahead == ':') {
+            only_minus = false;
             advance(s, lexer);
         }
         // a row with an empty cell is not a delimiter row
@@ -1380,12 +1384,14 @@ static bool parse_pipe_table(Scanner *s, TSLexer *lexer,
         }
         delimiter_cell_count++;
         if (lexer->lookahead == ':') {
+            only_minus = false;
             advance(s, lexer);
         }
         while (lexer->lookahead == ' ' || lexer->lookahead == '\t') {
             advance(s, lexer);
         }
         if (lexer->lookahead == '|') {
+            only_minus = false;
             advance(s, lexer);
             continue;
         }
@@ -1396,7 +1402,7 @@ static bool parse_pipe_table(Scanner *s, TSLexer *lexer,
         }
     }
     // if the cell counts are not equal then this is not a table
-    if (cell_count != delimiter_cell_count) {
+    if (only_minus || cell_count != delimiter_cell_count) {
         return false;
     }
 
