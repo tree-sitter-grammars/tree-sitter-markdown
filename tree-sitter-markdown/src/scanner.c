@@ -99,6 +99,11 @@ static bool is_ascii_digit(int32_t chr) {
     return chr >= '0' && chr <= '9';
 }
 
+// Determines if a character is an ASCII letter.
+static bool is_ascii_letter(int32_t chr) {
+    return (chr >= 'a' && chr <= 'z') || (chr >= 'A' && chr <= 'Z');
+}
+
 // Returns the indentation level which lines of a list item should have at
 // minimum. Should only be called with blocks for which `is_list_item` returns
 // true.
@@ -1055,7 +1060,7 @@ static bool parse_html_block(Scanner *s, TSLexer *lexer,
             if (!s->simulate)
                 push_block(s, ANONYMOUS);
             return true;
-        } else if ('A' <= lexer->lookahead && lexer->lookahead <= 'Z' &&
+        } else if (is_ascii_letter(lexer->lookahead) &&
                    valid_symbols[HTML_BLOCK_4_START]) {
             advance(s, lexer);
             lexer->result_symbol = HTML_BLOCK_4_START;
@@ -1088,6 +1093,7 @@ static bool parse_html_block(Scanner *s, TSLexer *lexer,
                 }
             }
         }
+        return false;
     }
     bool starting_slash = lexer->lookahead == '/';
     if (starting_slash) {
