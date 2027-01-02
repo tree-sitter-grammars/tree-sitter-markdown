@@ -512,3 +512,30 @@ HTML block in a block quote, followed by a heading
     (atx_heading
       (atx_h1_marker)
       (inline))))
+
+================================================================================
+Tab after nested list markers
+================================================================================
+- - 	a
+
+* * 	a
+
+--------------------------------------------------------------------------------
+
+(document
+  (section
+    (list
+      (list_item
+        (list_marker_minus)
+        (list
+          (list_item
+            (list_marker_minus)
+            (indented_code_block
+              (block_continuation))))))
+    (list
+      (list_item
+        (list_marker_star)
+        (list
+          (list_item
+            (list_marker_star)
+            (indented_code_block)))))))

@@ -551,6 +551,7 @@ static bool parse_star(Scanner *s, TSLexer *lexer, const bool *valid_symbols) {
     }
     advance(s, lexer);
     mark_end(s, lexer);
+    uint8_t column = s->column;
     // Otherwise count the number of stars permitting whitespaces between them.
     size_t star_count = 1;
     // Also remember how many stars there are before the first whitespace...
@@ -564,6 +565,7 @@ static bool parse_star(Scanner *s, TSLexer *lexer, const bool *valid_symbols) {
                 // this long. We need to call `mark_end` here in case we decide
                 // later that this is a list item.
                 mark_end(s, lexer);
+                column = s->column;
             }
             star_count++;
             advance(s, lexer);
@@ -604,6 +606,9 @@ static bool parse_star(Scanner *s, TSLexer *lexer, const bool *valid_symbols) {
         // Otherwise the token should go until this point.
         if (star_count == 1) {
             mark_end(s, lexer);
+        } else {
+            // The whitespace after the mark is read again
+            s->column = column;
         }
         // Not counting one space...
         extra_indentation--;
@@ -895,11 +900,13 @@ static bool parse_minus(Scanner *s, TSLexer *lexer, const bool *valid_symbols) {
         bool minus_after_whitespace = false;
         size_t minus_count = 0;
         uint16_t extra_indentation = 0;
+        uint8_t column = s->column;
 
         for (;;) {
             if (lexer->lookahead == '-') {
                 if (minus_count == 1 && extra_indentation >= 1) {
                     mark_end(s, lexer);
+                    column = s->column;
                 }
                 minus_count++;
                 advance(s, lexer);
@@ -948,6 +955,9 @@ static bool parse_minus(Scanner *s, TSLexer *lexer, const bool *valid_symbols) {
                    list_marker_minus) {
             if (minus_count == 1) {
                 mark_end(s, lexer);
+            } else {
+                // The whitespace after the mark is read again
+                s->column = column;
             }
             extra_indentation--;
             if (extra_indentation <= 3) {
