@@ -450,17 +450,14 @@ export default grammar({
                     optional($._whitespace),
                     '|',
                 )),
-                repeat1(prec.right(seq(
-                    optional($._whitespace),
-                    $.pipe_table_delimiter_cell,
-                    optional($._whitespace),
-                    '|',
-                ))),
+                $._pipe_table_delimiter,
+                repeat(seq('|', $._pipe_table_delimiter)),
+                optional(seq('|', optional($._whitespace))),
+            ),
+            _pipe_table_delimiter: $ => seq(
                 optional($._whitespace),
-                optional(seq(
-                    $.pipe_table_delimiter_cell,
-                    optional($._whitespace)
-                )),
+                $.pipe_table_delimiter_cell,
+                optional($._whitespace),
             ),
 
             pipe_table_delimiter_cell: $ => seq(
