@@ -1,10 +1,5 @@
 [
   {
-    "type": "backslash_escape",
-    "named": true,
-    "fields": {}
-  },
-  {
     "type": "code_span",
     "named": true,
     "fields": {},
@@ -25,7 +20,7 @@
     "fields": {},
     "children": {
       "multiple": false,
-      "required": false,
+      "required": true,
       "types": [
         {
           "type": "link_text",
@@ -138,11 +133,6 @@
   },
   {
     "type": "hard_line_break",
-    "named": true,
-    "fields": {}
-  },
-  {
-    "type": "html_tag",
     "named": true,
     "fields": {}
   },
@@ -437,6 +427,10 @@
           "named": true
         },
         {
+          "type": "collapsed_reference_link",
+          "named": true
+        },
+        {
           "type": "email_autolink",
           "named": true
         },
@@ -446,6 +440,10 @@
         },
         {
           "type": "entity_reference",
+          "named": true
+        },
+        {
+          "type": "full_reference_link",
           "named": true
         },
         {
@@ -461,11 +459,19 @@
           "named": true
         },
         {
+          "type": "inline_link",
+          "named": true
+        },
+        {
           "type": "latex_block",
           "named": true
         },
         {
           "type": "numeric_character_reference",
+          "named": true
+        },
+        {
+          "type": "shortcut_link",
           "named": true
         },
         {
@@ -696,22 +702,6 @@
     "named": false
   },
   {
-    "type": "#",
-    "named": false
-  },
-  {
-    "type": "$",
-    "named": false
-  },
-  {
-    "type": "%",
-    "named": false
-  },
-  {
-    "type": "&",
-    "named": false
-  },
-  {
     "type": "'",
     "named": false
   },
@@ -724,75 +714,11 @@
     "named": false
   },
   {
-    "type": "*",
-    "named": false
-  },
-  {
-    "type": "+",
-    "named": false
-  },
-  {
-    "type": ",",
-    "named": false
-  },
-  {
-    "type": "-",
-    "named": false
-  },
-  {
-    "type": "-->",
-    "named": false
-  },
-  {
-    "type": ".",
-    "named": false
-  },
-  {
-    "type": "/",
-    "named": false
-  },
-  {
-    "type": ":",
-    "named": false
-  },
-  {
-    "type": ";",
-    "named": false
-  },
-  {
     "type": "<",
     "named": false
   },
   {
-    "type": "<!--",
-    "named": false
-  },
-  {
-    "type": "<![CDATA[",
-    "named": false
-  },
-  {
-    "type": "<?",
-    "named": false
-  },
-  {
-    "type": "=",
-    "named": false
-  },
-  {
     "type": ">",
-    "named": false
-  },
-  {
-    "type": "?",
-    "named": false
-  },
-  {
-    "type": "?>",
-    "named": false
-  },
-  {
-    "type": "@",
     "named": false
   },
   {
@@ -808,20 +734,8 @@
     "named": false
   },
   {
-    "type": "]]>",
-    "named": false
-  },
-  {
-    "type": "^",
-    "named": false
-  },
-  {
-    "type": "_",
-    "named": false
-  },
-  {
-    "type": "`",
-    "named": false
+    "type": "backslash_escape",
+    "named": true
   },
   {
     "type": "code_span_delimiter",
@@ -840,6 +754,10 @@
     "named": true
   },
   {
+    "type": "html_tag",
+    "named": true
+  },
+  {
     "type": "latex_span_delimiter",
     "named": true
   },
@@ -850,21 +768,5 @@
   {
     "type": "uri_autolink",
     "named": true
-  },
-  {
-    "type": "{",
-    "named": false
-  },
-  {
-    "type": "|",
-    "named": false
-  },
-  {
-    "type": "}",
-    "named": false
-  },
-  {
-    "type": "~",
-    "named": false
   }
 ]

@@ -112,3 +112,1148 @@ Empty input, such as an empty table cell
 --------------------------------------------------------------------------------
 
 (inline)
+
+================================================================================
+#9 - Brackets that only contain whitespace
+================================================================================
+[ ] [   ] []
+[
+ ][ ](/url)
+
+--------------------------------------------------------------------------------
+
+(inline
+  (inline_link
+    (link_text)
+    (link_destination)))
+
+================================================================================
+#151 - Emphasis that ends with a digit
+================================================================================
+_foobar1_
+
+--------------------------------------------------------------------------------
+
+(inline
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter)))
+
+================================================================================
+#186 - Nine images on adjacent lines
+================================================================================
+![img](img1.jpg)
+![img](img2.jpg)
+![img](img3.jpg)
+![img](img4.jpg)
+![img](img5.jpg)
+![img](img6.jpg)
+![img](img7.jpg)
+![img](img8.jpg)
+![img](img9.jpg)
+
+--------------------------------------------------------------------------------
+
+(inline
+  (image
+    (image_description)
+    (link_destination))
+  (image
+    (image_description)
+    (link_destination))
+  (image
+    (image_description)
+    (link_destination))
+  (image
+    (image_description)
+    (link_destination))
+  (image
+    (image_description)
+    (link_destination))
+  (image
+    (image_description)
+    (link_destination))
+  (image
+    (image_description)
+    (link_destination))
+  (image
+    (image_description)
+    (link_destination))
+  (image
+    (image_description)
+    (link_destination)))
+
+================================================================================
+#276 - Underscores next to digits
+================================================================================
+use ota_0 or ota_1
+
+--------------------------------------------------------------------------------
+
+(inline)
+
+================================================================================
+#290 - Longer run of backticks in a code span
+================================================================================
+`a``b` c `d`
+
+--------------------------------------------------------------------------------
+
+(inline
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter)))
+
+================================================================================
+Code span without an end
+================================================================================
+``a` *b* `c`
+
+--------------------------------------------------------------------------------
+
+(inline
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter)))
+
+================================================================================
+Emphasis does not start before Unicode punctuation in a word
+================================================================================
+bravo*£* a*«b»* 你_「好」_
+
+--------------------------------------------------------------------------------
+
+(inline)
+
+================================================================================
+Emphasis next to Unicode punctuation
+================================================================================
+«*a*» *«b»*
+
+--------------------------------------------------------------------------------
+
+(inline
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter)))
+
+================================================================================
+Emphasis does not start before a non-breaking space
+================================================================================
+* a*
+
+--------------------------------------------------------------------------------
+
+(inline)
+
+================================================================================
+Known and unknown entity references
+================================================================================
+&amp; &nbsp; &foo; &#35; &#x22; &#12345678; &amp *&foo;*
+
+--------------------------------------------------------------------------------
+
+(inline
+  (entity_reference)
+  (entity_reference)
+  (numeric_character_reference)
+  (numeric_character_reference)
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter)))
+
+================================================================================
+Character references and escapes in links
+================================================================================
+[a&auml;\]](b&auml;\) "c&quot;\"") [d][e&auml;\]]
+
+--------------------------------------------------------------------------------
+
+(inline
+  (inline_link
+    (link_text
+      (entity_reference)
+      (backslash_escape))
+    (link_destination
+      (entity_reference)
+      (backslash_escape))
+    (link_title
+      (entity_reference)
+      (backslash_escape)))
+  (full_reference_link
+    (link_text)
+    (link_label
+      (entity_reference)
+      (backslash_escape))))
+
+================================================================================
+Hard line breaks inside of other nodes
+================================================================================
+*a  
+b\
+c* [d  
+e](f) `g  
+h`
+
+--------------------------------------------------------------------------------
+
+(inline
+  (emphasis
+    (emphasis_delimiter)
+    (hard_line_break)
+    (hard_line_break)
+    (emphasis_delimiter))
+  (inline_link
+    (link_text
+      (hard_line_break))
+    (link_destination))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter)))
+
+================================================================================
+Precedence of code spans, HTML tags and autolinks over links
+================================================================================
+[a`](b)` [c<d e="](f)"> [g<http://h.i?](j)>
+
+--------------------------------------------------------------------------------
+
+(inline
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (html_tag)
+  (uri_autolink))
+
+================================================================================
+Links do not contain other links
+================================================================================
+[a [b](c) d](e) ![f [g](h) i](j)
+
+--------------------------------------------------------------------------------
+
+(inline
+  (inline_link
+    (link_text)
+    (link_destination))
+  (image
+    (image_description
+      (inline_link
+        (link_text)
+        (link_destination)))
+    (link_destination)))
+
+================================================================================
+Links with an unclosed bracket in the text
+================================================================================
+[a [b](c) *d [e*](f)
+
+--------------------------------------------------------------------------------
+
+(inline
+  (inline_link
+    (link_text)
+    (link_destination))
+  (inline_link
+    (link_text)
+    (link_destination)))
+
+================================================================================
+More tokens than the external scanner can remember
+================================================================================
+*a* `b` *a* `b` *a* `b` *a* `b` *a* `b` *a* `b` *a* `b` *a* `b` *a* `b` *a* `b` *a* `b` *a* `b` *a* `b` *a* `b` *a* `b` *a* `b` *a* `b` *a* `b` *a* `b` *a* `b` *a* `b` *a* `b` *a* `b` *a* `b` *a* `b` *a* `b` *a* `b` *a* `b` *a* `b` *a* `b` *a* `b` *a* `b` *a* `b` *a* `b` *a* `b` *a* `b` *a* `b` *a* `b` *a* `b` *a* `b` *a* `b` *a* `b` *a* `b` *a* `b` *a* `b` *a* `b` *a* `b` *a* `b` *a* `b` *a* `b` *a* `b` *a* `b` *a* `b` *a* `b` *a* `b` *a* `b` *a* `b` *a* `b` *a* `b` *a* `b` *a* `b` *a* `b` *a* `b` *a* `b` *a* `b` *a* `b` *a* `b` *a* `b` *a* `b` *a* `b` [c](d)
+
+--------------------------------------------------------------------------------
+
+(inline
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (inline_link
+    (link_text)
+    (link_destination)))
+
+================================================================================
+Too many tokens in a single node
+================================================================================
+*`a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` `a` b* *c*
+
+--------------------------------------------------------------------------------
+
+(inline
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter)))

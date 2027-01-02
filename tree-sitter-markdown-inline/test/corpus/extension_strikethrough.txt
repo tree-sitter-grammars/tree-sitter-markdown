@@ -30,3 +30,70 @@ new paragraph~~.
       (emphasis_delimiter)
       (emphasis_delimiter))
     (emphasis_delimiter)))
+
+================================================================================
+#236 - Tildes that only open a strikethrough
+================================================================================
+~a ~b ~c ~d
+(~14 vs ~7) and the (~55 vs ~58)
+
+--------------------------------------------------------------------------------
+
+(inline)
+
+================================================================================
+Different numbers of tildes
+================================================================================
+~a~~ ~~b~ ~~~c~~~ ~d~ ~~e~~
+
+--------------------------------------------------------------------------------
+
+(inline
+  (strikethrough
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (strikethrough
+    (emphasis_delimiter)
+    (strikethrough
+      (emphasis_delimiter)
+      (emphasis_delimiter))
+    (emphasis_delimiter)))
+
+================================================================================
+Strikethrough next to emphasis
+================================================================================
+*a*~~b~~*c* a*~~b~~* ~~*d*~~
+
+--------------------------------------------------------------------------------
+
+(inline
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (strikethrough
+    (emphasis_delimiter)
+    (strikethrough
+      (emphasis_delimiter)
+      (emphasis_delimiter))
+    (emphasis_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (strikethrough
+      (emphasis_delimiter)
+      (strikethrough
+        (emphasis_delimiter)
+        (emphasis_delimiter))
+      (emphasis_delimiter))
+    (emphasis_delimiter))
+  (strikethrough
+    (emphasis_delimiter)
+    (strikethrough
+      (emphasis_delimiter)
+      (emphasis
+        (emphasis_delimiter)
+        (emphasis_delimiter))
+      (emphasis_delimiter))
+    (emphasis_delimiter)))

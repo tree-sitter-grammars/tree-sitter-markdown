@@ -62,3 +62,25 @@ Wiki-link version of Example 556
   (wiki_link
     (link_destination)))
 
+================================================================================
+Wiki links next to other links
+================================================================================
+[[a|*b*]] [[c]](d) ![[e]] [[f] *g [[h]]*
+
+--------------------------------------------------------------------------------
+
+(inline
+  (wiki_link
+    (link_destination)
+    (link_text))
+  (wiki_link
+    (link_destination))
+  (shortcut_link
+    (link_text))
+  (shortcut_link
+    (link_text))
+  (emphasis
+    (emphasis_delimiter)
+    (wiki_link
+      (link_destination))
+    (emphasis_delimiter)))
