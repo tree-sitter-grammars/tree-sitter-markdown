@@ -3,23 +3,31 @@
   "name": "markdown_inline",
   "rules": {
     "inline": {
-      "type": "SEQ",
+      "type": "CHOICE",
       "members": [
         {
-          "type": "CHOICE",
+          "type": "SEQ",
           "members": [
             {
-              "type": "SYMBOL",
-              "name": "_last_token_whitespace"
+              "type": "CHOICE",
+              "members": [
+                {
+                  "type": "SYMBOL",
+                  "name": "_last_token_whitespace"
+                },
+                {
+                  "type": "BLANK"
+                }
+              ]
             },
             {
-              "type": "BLANK"
+              "type": "SYMBOL",
+              "name": "_inline"
             }
           ]
         },
         {
-          "type": "SYMBOL",
-          "name": "_inline"
+          "type": "BLANK"
         }
       ]
     },
