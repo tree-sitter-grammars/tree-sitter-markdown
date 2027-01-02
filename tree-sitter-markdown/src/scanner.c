@@ -427,7 +427,7 @@ static bool match(Scanner *s, TSLexer *lexer, Block block) {
             while (lexer->lookahead == ' ' || lexer->lookahead == '\t') {
                 s->indentation += advance(s, lexer);
             }
-            if (lexer->lookahead == '>') {
+            if (lexer->lookahead == '>' && s->indentation <= 3) {
                 advance(s, lexer);
                 s->indentation = 0;
                 if (lexer->lookahead == ' ' || lexer->lookahead == '\t') {
@@ -489,7 +489,7 @@ static bool parse_fenced_code_block(Scanner *s, const char delimiter,
     // string contains any backticks.
     if ((delimiter == '`' ? valid_symbols[FENCED_CODE_BLOCK_START_BACKTICK]
                           : valid_symbols[FENCED_CODE_BLOCK_START_TILDE]) &&
-        level >= 3) {
+        s->indentation <= 3 && level >= 3) {
         bool info_string_has_backtick = false;
         if (delimiter == '`') {
             while (lexer->lookahead != '\n' && lexer->lookahead != '\r' &&
@@ -522,8 +522,9 @@ static bool parse_fenced_code_block(Scanner *s, const char delimiter,
 static bool parse_star(Scanner *s, TSLexer *lexer, const bool *valid_symbols) {
     // Nothing to emit here; bail before scanning the (possibly long) run of
     // `*`, which would otherwise be O(n^2) across a paragraph.
-    if (!valid_symbols[THEMATIC_BREAK] && !valid_symbols[LIST_MARKER_STAR] &&
-        !valid_symbols[LIST_MARKER_STAR_DONT_INTERRUPT]) {
+    if (s->indentation > 3 ||
+        (!valid_symbols[THEMATIC_BREAK] && !valid_symbols[LIST_MARKER_STAR] &&
+         !valid_symbols[LIST_MARKER_STAR_DONT_INTERRUPT])) {
         return false;
     }
     advance(s, lexer);
@@ -566,7 +567,7 @@ static bool parse_star(Scanner *s, TSLexer *lexer, const bool *valid_symbols) {
     // If there was a star and at least one space after that star then this
     // could be a list marker.
     bool list_marker_star = star_count >= 1 && extra_indentation >= 1;
-    if (valid_symbols[THEMATIC_BREAK] && thematic_break && s->indentation < 4) {
+    if (valid_symbols[THEMATIC_BREAK] && thematic_break) {
         // If a thematic break is valid then it takes precedence
         lexer->result_symbol = THEMATIC_BREAK;
         mark_end(s, lexer);
@@ -611,7 +612,7 @@ static bool parse_star(Scanner *s, TSLexer *lexer, const bool *valid_symbols) {
 static bool parse_thematic_break_underscore(Scanner *s, TSLexer *lexer,
                                             const bool *valid_symbols) {
     // Same as above for a run of `_` (only THEMATIC_BREAK is emittable here).
-    if (!valid_symbols[THEMATIC_BREAK]) {
+    if (s->indentation > 3 || !valid_symbols[THEMATIC_BREAK]) {
         return false;
     }
     advance(s, lexer);
@@ -639,7 +640,7 @@ static bool parse_thematic_break_underscore(Scanner *s, TSLexer *lexer,
 
 static bool parse_block_quote(Scanner *s, TSLexer *lexer,
                               const bool *valid_symbols) {
-    if (valid_symbols[BLOCK_QUOTE_START]) {
+    if (valid_symbols[BLOCK_QUOTE_START] && s->indentation <= 3) {
         advance(s, lexer);
         s->indentation = 0;
         if (lexer->lookahead == ' ' || lexer->lookahead == '\t') {
@@ -676,7 +677,7 @@ static bool parse_atx_heading(Scanner *s, TSLexer *lexer,
 
 static bool parse_setext_underline(Scanner *s, TSLexer *lexer,
                                    const bool *valid_symbols) {
-    if (valid_symbols[SETEXT_H1_UNDERLINE] &&
+    if (valid_symbols[SETEXT_H1_UNDERLINE] && s->indentation <= 3 &&
         s->matched == s->open_blocks.size) {
         mark_end(s, lexer);
         while (lexer->lookahead == '=') {
@@ -1007,6 +1008,10 @@ static bool parse_html_block(Scanner *s, TSLexer *lexer,
           valid_symbols[HTML_BLOCK_5_START] ||
           valid_symbols[HTML_BLOCK_6_START] ||
           valid_symbols[HTML_BLOCK_7_START])) {
+        return false;
+    }
+    // Only the end of an HTML block may be indented more than 3 spaces
+    if (s->indentation > 3 && !valid_symbols[HTML_BLOCK_1_END]) {
         return false;
     }
     advance(s, lexer);
