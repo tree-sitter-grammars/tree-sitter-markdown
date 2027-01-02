@@ -1,5 +1,5 @@
 #include "tree_sitter/parser.h"
-#include <assert.h>
+#include <stddef.h>
 #include <string.h>
 
 // For explanation of the tokens see grammar.js
@@ -25,11 +25,6 @@ typedef enum {
     LIST_MARKER_STAR,
     LIST_MARKER_PARENTHESIS,
     LIST_MARKER_DOT,
-    LIST_MARKER_MINUS_DONT_INTERRUPT,
-    LIST_MARKER_PLUS_DONT_INTERRUPT,
-    LIST_MARKER_STAR_DONT_INTERRUPT,
-    LIST_MARKER_PARENTHESIS_DONT_INTERRUPT,
-    LIST_MARKER_DOT_DONT_INTERRUPT,
     FENCED_CODE_BLOCK_START_BACKTICK,
     FENCED_CODE_BLOCK_START_TILDE,
     BLANK_LINE_START,
@@ -46,40 +41,25 @@ typedef enum {
     PIPE_TABLE_START,
     PIPE_TABLE_LINE_ENDING,
     PIPE_TABLE_EMPTY_CELL,
+    NO_PIPE_TABLE,
     PARAGRAPH_START,
     TEXT_LINE,
 
     NUM_TOKEN_TYPES,
 } TokenType;
 
-// Description of a block on the block stack.
+// A block on the block stack.
 //
-// LIST_ITEM is a list item with minimal indentation (content begins at indent
-// level 2) while LIST_ITEM_MAX_INDENTATION represents a list item with maximal
-// indentation without being considered a indented code block.
+// `HTML_BLOCK_1` to `HTML_BLOCK_5` are HTML blocks with the end condition of
+// that number in the spec. `HTML_BLOCK_6` ends at a blank line, and is also
+// used for start condition 7.
 //
-// HTML_BLOCK_1 to HTML_BLOCK_5 are HTML blocks with the end condition of that
-// number in the spec. HTML_BLOCK_6 ends at a blank line, and is also used for
-// start condition 7.
-typedef enum {
+// `LIST_ITEM + n` is a list item whose content is indented by n + 2 columns,
+// with n <= 15 (3 columns before the marker, 9 digits, 3 columns after it).
+enum {
+    NO_BLOCK,
     BLOCK_QUOTE,
     INDENTED_CODE_BLOCK,
-    LIST_ITEM,
-    LIST_ITEM_1_INDENTATION,
-    LIST_ITEM_2_INDENTATION,
-    LIST_ITEM_3_INDENTATION,
-    LIST_ITEM_4_INDENTATION,
-    LIST_ITEM_5_INDENTATION,
-    LIST_ITEM_6_INDENTATION,
-    LIST_ITEM_7_INDENTATION,
-    LIST_ITEM_8_INDENTATION,
-    LIST_ITEM_9_INDENTATION,
-    LIST_ITEM_10_INDENTATION,
-    LIST_ITEM_11_INDENTATION,
-    LIST_ITEM_12_INDENTATION,
-    LIST_ITEM_13_INDENTATION,
-    LIST_ITEM_14_INDENTATION,
-    LIST_ITEM_MAX_INDENTATION,
     FENCED_CODE_BLOCK,
     HTML_BLOCK_1,
     HTML_BLOCK_2,
@@ -87,7 +67,9 @@ typedef enum {
     HTML_BLOCK_4,
     HTML_BLOCK_5,
     HTML_BLOCK_6,
-} Block;
+    LIST_ITEM,
+};
+typedef uint8_t Block;
 
 // Determines if a character is an ASCII digit.
 static bool is_ascii_digit(int32_t chr) {
@@ -104,13 +86,6 @@ static bool is_ascii_alphanumeric(int32_t chr) {
     return is_ascii_letter(chr) || is_ascii_digit(chr);
 }
 
-// Returns the indentation level which lines of a list item should have at
-// minimum. Should only be called with blocks for which `is_list_item` returns
-// true.
-static uint8_t list_item_indentation(Block block) {
-    return (uint8_t)(block - LIST_ITEM + 2);
-}
-
 static const char *const HTML_TAG_NAMES_RULE_1[] = {
     "pre", "script", "style", "textarea", NULL};
 
@@ -125,83 +100,44 @@ static const char *const HTML_TAG_NAMES_RULE_6[] = {
     "nav",      "noframes",   "ol",     "optgroup", "option",   "p",
     "param",    "search",     "section", "summary", "table",    "tbody",
     "td",       "tfoot",      "th",     "thead",    "title",    "tr",
-    "track",    "ul",       NULL};
+    "track",    "ul", NULL};
 
-// For explanation of the tokens see grammar.js
+// The tokens that can interrupt a paragraph, see also `in_paragraph`
 static const bool paragraph_interrupt_symbols[NUM_TOKEN_TYPES] = {
-    false, // LINE_ENDING,
-    false, // SOFT_LINE_ENDING,
-    false, // BLOCK_CLOSE,
-    false, // BLOCK_CONTINUATION,
-    true,  // BLOCK_QUOTE_START,
-    false, // INDENTED_CHUNK_START,
-    true,  // ATX_H1_MARKER,
-    true,  // ATX_H2_MARKER,
-    true,  // ATX_H3_MARKER,
-    true,  // ATX_H4_MARKER,
-    true,  // ATX_H5_MARKER,
-    true,  // ATX_H6_MARKER,
-    false, // ATX_HEADING_CLOSE,
-    true,  // SETEXT_H1_UNDERLINE,
-    true,  // SETEXT_H2_UNDERLINE,
-    true,  // THEMATIC_BREAK,
-    true,  // LIST_MARKER_MINUS,
-    true,  // LIST_MARKER_PLUS,
-    true,  // LIST_MARKER_STAR,
-    true,  // LIST_MARKER_PARENTHESIS,
-    true,  // LIST_MARKER_DOT,
-    false, // LIST_MARKER_MINUS_DONT_INTERRUPT,
-    false, // LIST_MARKER_PLUS_DONT_INTERRUPT,
-    false, // LIST_MARKER_STAR_DONT_INTERRUPT,
-    false, // LIST_MARKER_PARENTHESIS_DONT_INTERRUPT,
-    false, // LIST_MARKER_DOT_DONT_INTERRUPT,
-    true,  // FENCED_CODE_BLOCK_START_BACKTICK,
-    true,  // FENCED_CODE_BLOCK_START_TILDE,
-    true,  // BLANK_LINE_START,
-    false, // FENCED_CODE_BLOCK_END_BACKTICK,
-    false, // FENCED_CODE_BLOCK_END_TILDE,
-    true,  // HTML_BLOCK_START,
-    false, // CLOSE_BLOCK,
-    false, // NO_TEXT_LINE,
-    false, // ERROR,
-    false, // TRIGGER_ERROR,
-    false, // EOF,
-    false, // MINUS_METADATA,
-    false, // PLUS_METADATA,
-    true,  // PIPE_TABLE_START,
-    false, // PIPE_TABLE_LINE_ENDING,
-    false, // PIPE_TABLE_EMPTY_CELL,
-    false, // PARAGRAPH_START,
-    false, // TEXT_LINE,
+    [BLOCK_QUOTE_START] = true,
+    [ATX_H1_MARKER] = true,
+    [SETEXT_H1_UNDERLINE] = true,
+    [SETEXT_H2_UNDERLINE] = true,
+    [THEMATIC_BREAK] = true,
+    [LIST_MARKER_MINUS] = true,
+    [LIST_MARKER_PLUS] = true,
+    [LIST_MARKER_STAR] = true,
+    [LIST_MARKER_PARENTHESIS] = true,
+    [LIST_MARKER_DOT] = true,
+    [FENCED_CODE_BLOCK_START_BACKTICK] = true,
+    [FENCED_CODE_BLOCK_START_TILDE] = true,
+    [BLANK_LINE_START] = true,
+    [HTML_BLOCK_START] = true,
+    [PIPE_TABLE_START] = true,
 };
 
-// Whether the token opens a new block, i.e. pushes onto `open_blocks`.
-static bool opens_block(TokenType token) {
-    switch (token) {
-        case BLOCK_QUOTE_START:
-        case INDENTED_CHUNK_START:
-        case LIST_MARKER_MINUS:
-        case LIST_MARKER_PLUS:
-        case LIST_MARKER_STAR:
-        case LIST_MARKER_PARENTHESIS:
-        case LIST_MARKER_DOT:
-        case LIST_MARKER_MINUS_DONT_INTERRUPT:
-        case LIST_MARKER_PLUS_DONT_INTERRUPT:
-        case LIST_MARKER_STAR_DONT_INTERRUPT:
-        case LIST_MARKER_PARENTHESIS_DONT_INTERRUPT:
-        case LIST_MARKER_DOT_DONT_INTERRUPT:
-        case FENCED_CODE_BLOCK_START_BACKTICK:
-        case FENCED_CODE_BLOCK_START_TILDE:
-        case HTML_BLOCK_START:
-            return true;
-        default:
-            return false;
-    }
-}
+// The tokens that push a block onto the stack
+static const TokenType block_start_symbols[] = {
+    BLOCK_QUOTE_START,
+    INDENTED_CHUNK_START,
+    LIST_MARKER_MINUS,
+    LIST_MARKER_PLUS,
+    LIST_MARKER_STAR,
+    LIST_MARKER_PARENTHESIS,
+    LIST_MARKER_DOT,
+    FENCED_CODE_BLOCK_START_BACKTICK,
+    FENCED_CODE_BLOCK_START_TILDE,
+    HTML_BLOCK_START,
+};
 
-// The serialized state is 7 bytes followed by the open blocks. No new blocks
-// are opened once there are this many.
-#define MAX_OPEN_BLOCKS ((TREE_SITTER_SERIALIZATION_BUFFER_SIZE - 7) / sizeof(Block))
+// Once this many blocks are open, block markers are parsed as text. The number
+// of blocks has to fit in a byte, and the blocks in the serialization buffer.
+#define MAX_OPEN_BLOCKS 254
 
 // State bitflags used with `Scanner.state`
 
@@ -210,137 +146,66 @@ static const uint8_t STATE_MATCHING = 0x1 << 0;
 // Last line break was inside a paragraph
 static const uint8_t STATE_WAS_SOFT_LINE_BREAK = 0x1 << 1;
 // Block should be closed after next line break
-static const uint8_t STATE_CLOSE_BLOCK = 0x1 << 4;
-
-static size_t roundup_32(size_t x) {
-    x--;
-
-    x |= x >> 1;
-    x |= x >> 2;
-    x |= x >> 4;
-    x |= x >> 8;
-    x |= x >> 16;
-
-    x++;
-
-    return x;
-}
+static const uint8_t STATE_CLOSE_BLOCK = 0x1 << 2;
 
 typedef struct {
-    // A stack of open blocks in the current parse state
-    struct {
-        size_t size;
-        size_t capacity;
-        Block *items;
-    } open_blocks;
+    // The fields up to the open blocks are serialized as they are
 
     // Parser state flags
     uint8_t state;
     // Number of blocks that have been matched so far. Only changes during
     // matching and is reset after every line ending
     uint8_t matched;
+    // The current column. Used to decide how many spaces a tab should equal
+    uint8_t column;
+    uint8_t open_block_count;
     // Consumed but "unused" indentation. Sometimes a tab needs to be "split" to
     // be used in multiple tokens.
     uint16_t indentation;
-    // The current column. Used to decide how many spaces a tab should equal
-    uint8_t column;
     // The delimiter length of the currently open fenced code block
-    uint16_t fenced_code_block_delimiter_length;
+    uint16_t fence_length;
+    // A stack of open blocks
+    Block open_blocks[MAX_OPEN_BLOCKS];
 
+    // The fields from here on are only used during a scan.
+
+    // Look for a block that interrupts a paragraph, without producing a token
     bool simulate;
-
-    // Not serialized: whether `mark_end` was called for the current token, and
-    // the unescaped pipes that were consumed for it
+    // Whether `mark_end` was called for the current token
     bool marked;
+    // The unescaped pipes that were consumed for the current token
     bool escaped;
     bool ending_pipe;
     size_t pipe_count;
 } Scanner;
 
-static void push_block(Scanner *s, Block b) {
-    if (s->open_blocks.size == s->open_blocks.capacity) {
-        s->open_blocks.capacity =
-            s->open_blocks.capacity ? s->open_blocks.capacity << 1 : 8;
-        void *tmp = realloc(s->open_blocks.items,
-                            sizeof(Block) * s->open_blocks.capacity);
-        assert(tmp != NULL);
-        s->open_blocks.items = tmp;
-    }
-
-    s->open_blocks.items[s->open_blocks.size++] = b;
-}
-
-static inline Block pop_block(Scanner *s) {
-    return s->open_blocks.items[--s->open_blocks.size];
-}
-
-// Write the whole state of a Scanner to a byte buffer
-static unsigned serialize(Scanner *s, char *buffer) {
-    unsigned size = 0;
-    buffer[size++] = (char)s->state;
-    buffer[size++] = (char)s->matched;
-    buffer[size++] = (char)s->column;
-    memcpy(&buffer[size], &s->indentation, sizeof(s->indentation));
-    size += sizeof(s->indentation);
-    memcpy(&buffer[size], &s->fenced_code_block_delimiter_length,
-           sizeof(s->fenced_code_block_delimiter_length));
-    size += sizeof(s->fenced_code_block_delimiter_length);
-    size_t blocks_count = s->open_blocks.size;
-    size_t max_blocks_count = (TREE_SITTER_SERIALIZATION_BUFFER_SIZE - size) / sizeof(Block);
-    if (blocks_count > max_blocks_count) {
-        blocks_count = max_blocks_count;
-    }
-    if (blocks_count > 0) {
-        memcpy(&buffer[size], s->open_blocks.items,
-               blocks_count * sizeof(Block));
-        size += blocks_count * sizeof(Block);
-    }
-    return size;
-}
-
-// Read the whole state of a Scanner from a byte buffer
-// `serizalize` and `deserialize` should be fully symmetric.
-static void deserialize(Scanner *s, const char *buffer, unsigned length) {
-    s->open_blocks.size = 0;
-    s->open_blocks.capacity = 0;
-    s->state = 0;
-    s->matched = 0;
-    s->indentation = 0;
-    s->column = 0;
-    s->fenced_code_block_delimiter_length = 0;
-    if (length > 0) {
-        size_t size = 0;
-        s->state = (uint8_t)buffer[size++];
-        s->matched = (uint8_t)buffer[size++];
-        s->column = (uint8_t)buffer[size++];
-        memcpy(&s->indentation, &buffer[size], sizeof(s->indentation));
-        size += sizeof(s->indentation);
-        memcpy(&s->fenced_code_block_delimiter_length, &buffer[size],
-               sizeof(s->fenced_code_block_delimiter_length));
-        size += sizeof(s->fenced_code_block_delimiter_length);
-        size_t blocks_size = length - size;
-        if (blocks_size > 0) {
-            size_t blocks_count = blocks_size / sizeof(Block);
-
-            // ensure open blocks has enough room
-            if (s->open_blocks.capacity < blocks_count) {
-              size_t capacity = roundup_32(blocks_count);
-              void *tmp = realloc(s->open_blocks.items,
-                            sizeof(Block) * capacity);
-              assert(tmp != NULL);
-              s->open_blocks.items = tmp;
-              s->open_blocks.capacity = capacity;
-            }
-            memcpy(s->open_blocks.items, &buffer[size], blocks_size);
-            s->open_blocks.size = blocks_count;
-        }
+static void open_block(Scanner *s, Block block) {
+    if (!s->simulate) {
+        s->open_blocks[s->open_block_count++] = block;
     }
 }
 
-// Whether a block that starts here would interrupt a paragraph, or follow a link
-// reference definition, which is a part of a paragraph as well
+static Block last_block(const Scanner *s) {
+    return s->open_block_count > 0 ? s->open_blocks[s->open_block_count - 1]
+                                   : NO_BLOCK;
+}
+
+static bool all_matched(const Scanner *s) {
+    return s->matched == s->open_block_count;
+}
+
+// Whether a block that starts here would interrupt a paragraph, or follow a
+// link reference definition, which is a part of a paragraph as well
 static bool in_paragraph(const Scanner *s) {
     return s->simulate || (s->state & STATE_WAS_SOFT_LINE_BREAK);
+}
+
+static void set_matching(Scanner *s, bool matching) {
+    if (matching) {
+        s->state |= STATE_MATCHING;
+    } else {
+        s->state &= ~STATE_MATCHING;
+    }
 }
 
 static void mark_end(Scanner *s, TSLexer *lexer) {
@@ -350,28 +215,16 @@ static void mark_end(Scanner *s, TSLexer *lexer) {
     }
 }
 
-// Convenience function to emit the error token. This is done to stop invalid
-// parse branches. Specifically:
-// 1. When encountering a newline after a line break that ended a paragraph, and
-// no new block
-//    has been opened.
-// 2. When encountering a new block after a soft line break.
-// 3. When a `$._trigger_error` token is valid, which is used to stop parse
-// branches through
-//    normal tree-sitter grammar rules.
-//
-// See also the `$._soft_line_break` and `$._paragraph_end_newline` tokens in
-// grammar.js
-static bool error(TSLexer *lexer) {
-    lexer->result_symbol = ERROR;
+static bool emit(TSLexer *lexer, TokenType token) {
+    lexer->result_symbol = token;
     return true;
 }
 
 // Advance the lexer one character
 // Also keeps track of the current column, counting tabs as spaces with tab stop
 // 4 See https://github.github.com/gfm/#tabs
-static size_t advance(Scanner *s, TSLexer *lexer) {
-    size_t size = 1;
+static uint16_t advance(Scanner *s, TSLexer *lexer) {
+    uint16_t size = 1;
     if (lexer->lookahead == '\t') {
         size = 4 - s->column;
         s->column = 0;
@@ -389,11 +242,57 @@ static size_t advance(Scanner *s, TSLexer *lexer) {
     return size;
 }
 
+static bool at_space(const TSLexer *lexer) {
+    return lexer->lookahead == ' ' || lexer->lookahead == '\t';
+}
+
 // Whether the lexer is at a line ending or at the end of the input, which may
 // end the last line instead.
 static bool at_line_end(TSLexer *lexer) {
     return lexer->lookahead == '\n' || lexer->lookahead == '\r' ||
            lexer->eof(lexer);
+}
+
+// Consume spaces and tabs, and return their width
+static uint16_t skip_spaces(Scanner *s, TSLexer *lexer) {
+    uint16_t width = 0;
+    while (at_space(lexer)) {
+        width += advance(s, lexer);
+    }
+    return width;
+}
+
+// Consume all of `chr`, and return how many there were
+static size_t skip_run(Scanner *s, TSLexer *lexer, char chr) {
+    size_t count = 0;
+    while (lexer->lookahead == chr) {
+        advance(s, lexer);
+        count++;
+    }
+    return count;
+}
+
+static void skip_line(Scanner *s, TSLexer *lexer) {
+    while (!at_line_end(lexer)) {
+        advance(s, lexer);
+    }
+}
+
+// Consume a line ending, and return whether there was one
+static bool skip_newline(Scanner *s, TSLexer *lexer) {
+    if (lexer->lookahead == '\r') {
+        advance(s, lexer);
+        if (lexer->lookahead == '\n') {
+            advance(s, lexer);
+        }
+    } else if (lexer->lookahead == '\n') {
+        advance(s, lexer);
+    } else {
+        return false;
+    }
+    s->indentation = 0;
+    s->column = 0;
+    return true;
 }
 
 // Try to match the given block, i.e. consume all tokens that belong to the
@@ -402,643 +301,270 @@ static bool at_line_end(TSLexer *lexer) {
 // 2. '>' for block quotes
 // Returns true if the block is matched and false otherwise
 static bool match(Scanner *s, TSLexer *lexer, Block block) {
+    uint16_t width;
     switch (block) {
-        case INDENTED_CODE_BLOCK:
-            while (s->indentation < 4) {
-                if (lexer->lookahead == ' ' || lexer->lookahead == '\t') {
-                    s->indentation += advance(s, lexer);
-                } else {
-                    break;
-                }
-            }
-            if (s->indentation >= 4 && lexer->lookahead != '\n' &&
-                lexer->lookahead != '\r') {
-                s->indentation -= 4;
-                return true;
-            }
-            break;
-        case LIST_ITEM:
-        case LIST_ITEM_1_INDENTATION:
-        case LIST_ITEM_2_INDENTATION:
-        case LIST_ITEM_3_INDENTATION:
-        case LIST_ITEM_4_INDENTATION:
-        case LIST_ITEM_5_INDENTATION:
-        case LIST_ITEM_6_INDENTATION:
-        case LIST_ITEM_7_INDENTATION:
-        case LIST_ITEM_8_INDENTATION:
-        case LIST_ITEM_9_INDENTATION:
-        case LIST_ITEM_10_INDENTATION:
-        case LIST_ITEM_11_INDENTATION:
-        case LIST_ITEM_12_INDENTATION:
-        case LIST_ITEM_13_INDENTATION:
-        case LIST_ITEM_14_INDENTATION:
-        case LIST_ITEM_MAX_INDENTATION:
-            while (s->indentation < list_item_indentation(block)) {
-                if (lexer->lookahead == ' ' || lexer->lookahead == '\t') {
-                    s->indentation += advance(s, lexer);
-                } else {
-                    break;
-                }
-            }
-            if (s->indentation >= list_item_indentation(block)) {
-                s->indentation -= list_item_indentation(block);
-                return true;
-            }
-            if (lexer->lookahead == '\n' || lexer->lookahead == '\r') {
-                s->indentation = 0;
-                return true;
-            }
-            break;
         case BLOCK_QUOTE:
-            while (lexer->lookahead == ' ' || lexer->lookahead == '\t') {
-                s->indentation += advance(s, lexer);
+            s->indentation += skip_spaces(s, lexer);
+            if (lexer->lookahead != '>' || s->indentation > 3) {
+                return false;
             }
-            if (lexer->lookahead == '>' && s->indentation <= 3) {
-                advance(s, lexer);
-                s->indentation = 0;
-                if (lexer->lookahead == ' ' || lexer->lookahead == '\t') {
-                    s->indentation += advance(s, lexer) - 1;
-                }
+            advance(s, lexer);
+            s->indentation = at_space(lexer) ? advance(s, lexer) - 1 : 0;
+            return true;
+        case INDENTED_CODE_BLOCK:
+            width = 4;
+            break;
+        default:
+            if (block < LIST_ITEM) {
+                // Fenced code and HTML blocks go on until their end is found
                 return true;
             }
-            break;
-        case FENCED_CODE_BLOCK:
-        case HTML_BLOCK_1:
-        case HTML_BLOCK_2:
-        case HTML_BLOCK_3:
-        case HTML_BLOCK_4:
-        case HTML_BLOCK_5:
-        case HTML_BLOCK_6:
-            return true;
+            width = block - LIST_ITEM + 2;
+    }
+    while (s->indentation < width && at_space(lexer)) {
+        s->indentation += advance(s, lexer);
+    }
+    bool newline = lexer->lookahead == '\n' || lexer->lookahead == '\r';
+    if (s->indentation >= width && !(block == INDENTED_CODE_BLOCK && newline)) {
+        s->indentation -= width;
+        return true;
+    }
+    // A blank line belongs to a list item
+    if (block >= LIST_ITEM && newline) {
+        s->indentation = 0;
+        return true;
     }
     return false;
 }
 
-static bool parse_fenced_code_block(Scanner *s, const char delimiter,
-                                    TSLexer *lexer, const bool *valid_symbols) {
-    // Nothing to emit for this delimiter here; bail before counting the
-    // (possibly long) run, which would otherwise be O(n^2) across a paragraph.
-    if (delimiter == '`'
-            ? (!valid_symbols[FENCED_CODE_BLOCK_START_BACKTICK] &&
-               !valid_symbols[FENCED_CODE_BLOCK_END_BACKTICK])
-            : (!valid_symbols[FENCED_CODE_BLOCK_START_TILDE] &&
-               !valid_symbols[FENCED_CODE_BLOCK_END_TILDE])) {
+static bool parse_fenced_code_block(Scanner *s, TSLexer *lexer,
+                                    const bool *valid_symbols, char delimiter,
+                                    TokenType start, TokenType end) {
+    // Return before counting the (possibly long) run, which would otherwise be
+    // O(n^2) across a paragraph.
+    if (s->indentation > 3 || (!valid_symbols[start] && !valid_symbols[end])) {
         return false;
     }
-    // count the number of backticks
-    uint16_t level = 0;
-    while (lexer->lookahead == delimiter) {
-        advance(s, lexer);
-        level++;
-    }
-    if (level < 3 && !(delimiter == '`' ? valid_symbols[FENCED_CODE_BLOCK_END_BACKTICK]
-                                        : valid_symbols[FENCED_CODE_BLOCK_END_TILDE])) {
+    size_t length = skip_run(s, lexer, delimiter);
+    if (length < 3 && !valid_symbols[end]) {
         return false;
+    }
+    if (length > UINT16_MAX) {
+        length = UINT16_MAX;
     }
     mark_end(s, lexer);
-    // If this is able to close a fenced code block then that is the only valid
-    // interpretation. It can only close a fenced code block if the number of
-    // backticks is at least the number of backticks of the opening delimiter.
-    // Also it cannot be indented more than 3 spaces.
-    if ((delimiter == '`' ? valid_symbols[FENCED_CODE_BLOCK_END_BACKTICK]
-                          : valid_symbols[FENCED_CODE_BLOCK_END_TILDE]) &&
-        s->indentation < 4 && level >= s->fenced_code_block_delimiter_length) {
-        while (lexer->lookahead == ' ' || lexer->lookahead == '\t') {
-            advance(s, lexer);
-        }
-        const bool is_eof = lexer->eof(lexer);
-        if (is_eof) {
-            // A closing fence may end the input without a line ending. Nothing
-            // follows to consume the trailing whitespace, so it joins the token.
+    if (valid_symbols[end] && length >= s->fence_length) {
+        skip_spaces(s, lexer);
+        if (lexer->eof(lexer)) {
+            // Nothing follows to consume the trailing whitespace
             mark_end(s, lexer);
         }
-        if (lexer->lookahead == '\n' || lexer->lookahead == '\r' || is_eof) {
-            s->fenced_code_block_delimiter_length = 0;
-            lexer->result_symbol = delimiter == '`'
-                                       ? FENCED_CODE_BLOCK_END_BACKTICK
-                                       : FENCED_CODE_BLOCK_END_TILDE;
-            return true;
+        if (at_line_end(lexer)) {
+            s->fence_length = 0;
+            return emit(lexer, end);
         }
     }
-    // If this could be the start of a fenced code block, check if the info
-    // string contains any backticks.
-    if ((delimiter == '`' ? valid_symbols[FENCED_CODE_BLOCK_START_BACKTICK]
-                          : valid_symbols[FENCED_CODE_BLOCK_START_TILDE]) &&
-        s->indentation <= 3 && level >= 3) {
-        bool info_string_has_backtick = false;
-        if (delimiter == '`') {
-            while (lexer->lookahead != '\n' && lexer->lookahead != '\r' &&
-                   !lexer->eof(lexer)) {
-                if (lexer->lookahead == '`') {
-                    info_string_has_backtick = true;
-                    break;
-                }
-                advance(s, lexer);
-            }
-        }
-        // If it does not then choose to interpret this as the start of a fenced
-        // code block.
-        if (!info_string_has_backtick) {
-            lexer->result_symbol = delimiter == '`'
-                                       ? FENCED_CODE_BLOCK_START_BACKTICK
-                                       : FENCED_CODE_BLOCK_START_TILDE;
-            if (!s->simulate)
-                push_block(s, FENCED_CODE_BLOCK);
-            // Remember the length of the delimiter for later, since we need it
-            // to decide whether a sequence of backticks can close the block.
-            s->fenced_code_block_delimiter_length = level;
-            s->indentation = 0;
-            return true;
-        }
-    }
-    return false;
-}
-
-static bool parse_star(Scanner *s, TSLexer *lexer, const bool *valid_symbols) {
-    // Nothing to emit here; bail before scanning the (possibly long) run of
-    // `*`, which would otherwise be O(n^2) across a paragraph.
-    if (s->indentation > 3 ||
-        (!valid_symbols[THEMATIC_BREAK] && !valid_symbols[LIST_MARKER_STAR] &&
-         !valid_symbols[LIST_MARKER_STAR_DONT_INTERRUPT])) {
+    if (!valid_symbols[start]) {
         return false;
     }
-    advance(s, lexer);
-    uint8_t column = s->column;
-    // Otherwise count the number of stars permitting whitespaces between them.
-    size_t star_count = 1;
-    // Also remember how many stars there are before the first whitespace...
-    // ...and how many spaces follow the first star.
-    uint16_t extra_indentation = 0;
-    for (;;) {
-        if (lexer->lookahead == '*') {
-            if (star_count == 1 && extra_indentation >= 1 &&
-                valid_symbols[LIST_MARKER_STAR]) {
-                // If we get to this point then the token has to be at least
-                // this long. We need to call `mark_end` here in case we decide
-                // later that this is a list item.
+    // The info string after backticks cannot contain any backticks
+    while (delimiter == '`' && !at_line_end(lexer)) {
+        if (lexer->lookahead == '`') {
+            return false;
+        }
+        advance(s, lexer);
+    }
+    open_block(s, FENCED_CODE_BLOCK);
+    s->fence_length = (uint16_t)length;
+    s->indentation = 0;
+    return emit(lexer, start);
+}
+
+// Whether a list item can start with this marker. Empty items and ordered lists
+// that do not start with 1 cannot interrupt a paragraph.
+static bool can_start_list_item(const Scanner *s, bool interrupts) {
+    return interrupts || !in_paragraph(s) || !all_matched(s);
+}
+
+// Emit a list marker with `digits` digits that is followed by whitespace
+static bool start_list_item(Scanner *s, TSLexer *lexer, TokenType marker,
+                            size_t digits, uint16_t spaces, bool empty) {
+    // The content starts after the whitespace, or one column after the marker
+    // if it is empty or starts with an indented code block
+    uint16_t extra = empty ? 0 : spaces - 1;
+    uint16_t width = s->indentation + (uint16_t)digits;
+    if (extra <= 3) {
+        width += extra;
+        extra = 0;
+    }
+    s->indentation = extra;
+    open_block(s, (Block)(LIST_ITEM + width));
+    return emit(lexer, marker);
+}
+
+// Consume the lines up to one that only contains the closing delimiter
+static bool parse_metadata(Scanner *s, TSLexer *lexer, char delimiter,
+                           TokenType token) {
+    while (skip_newline(s, lexer)) {
+        if (skip_run(s, lexer, delimiter) == 3) {
+            skip_spaces(s, lexer);
+            if (at_line_end(lexer)) {
+                skip_newline(s, lexer);
                 mark_end(s, lexer);
-                column = s->column;
+                return emit(lexer, token);
             }
-            star_count++;
-            advance(s, lexer);
-        } else if (lexer->lookahead == ' ' || lexer->lookahead == '\t') {
-            if (star_count == 1) {
-                extra_indentation += advance(s, lexer);
-            } else {
-                advance(s, lexer);
-            }
-        } else {
-            break;
         }
-    }
-    bool line_end = at_line_end(lexer);
-    bool dont_interrupt = false;
-    if (star_count == 1 && line_end) {
-        extra_indentation = 1;
-        // line is empty so don't interrupt paragraphs if this is a list marker
-        dont_interrupt = s->matched == s->open_blocks.size;
-    }
-    // If there were at least 3 stars then this could be a thematic break
-    bool thematic_break = star_count >= 3 && line_end;
-    // If there was a star and at least one space after that star then this
-    // could be a list marker.
-    bool list_marker_star = star_count >= 1 && extra_indentation >= 1;
-    if (valid_symbols[THEMATIC_BREAK] && thematic_break) {
-        // If a thematic break is valid then it takes precedence
-        lexer->result_symbol = THEMATIC_BREAK;
-        mark_end(s, lexer);
-        s->indentation = 0;
-        return true;
-    }
-    if ((dont_interrupt ? valid_symbols[LIST_MARKER_STAR_DONT_INTERRUPT]
-                        : valid_symbols[LIST_MARKER_STAR]) &&
-        list_marker_star) {
-        // List markers take precedence over emphasis markers
-        // If star_count > 1 then we already called mark_end at the right point.
-        // Otherwise the token should go until this point.
-        if (star_count == 1) {
-            mark_end(s, lexer);
-        } else {
-            // The whitespace after the mark is read again
-            s->column = column;
-        }
-        // Not counting one space...
-        extra_indentation--;
-        // ... check if the list item begins with an indented code block
-        if (extra_indentation <= 3) {
-            // If not then calculate the indentation level of the list item
-            // content as indentation of list marker + indentation after list
-            // marker - 1
-            extra_indentation += s->indentation;
-            s->indentation = 0;
-        } else {
-            // Otherwise the indentation level is just the indentation of the
-            // list marker. We keep the indentation after the list marker for
-            // later blocks.
-            uint16_t temp = s->indentation;
-            s->indentation = extra_indentation;
-            extra_indentation = temp;
-        }
-        if (!s->simulate)
-            push_block(s, (Block)(LIST_ITEM + extra_indentation));
-        lexer->result_symbol =
-            dont_interrupt ? LIST_MARKER_STAR_DONT_INTERRUPT : LIST_MARKER_STAR;
-        return true;
+        skip_line(s, lexer);
     }
     return false;
 }
 
-static bool parse_thematic_break_underscore(Scanner *s, TSLexer *lexer,
-                                            const bool *valid_symbols) {
-    // Same as above for a run of `_` (only THEMATIC_BREAK is emittable here).
-    if (s->indentation > 3 || !valid_symbols[THEMATIC_BREAK]) {
+// Thematic breaks, and everything else that starts with `*`, `-` or `_`
+static bool parse_marker_run(Scanner *s, TSLexer *lexer,
+                             const bool *valid_symbols, char marker) {
+    TokenType list_marker =
+        marker == '-' ? LIST_MARKER_MINUS : LIST_MARKER_STAR;
+    bool list_item = marker != '_' && valid_symbols[list_marker];
+    // A setext underline cannot be a lazy continuation line
+    bool underline =
+        marker == '-' && valid_symbols[SETEXT_H2_UNDERLINE] && all_matched(s);
+    bool metadata = marker == '-' && valid_symbols[MINUS_METADATA];
+    // Return before consuming the (possibly long) run, which would otherwise be
+    // O(n^2) across a paragraph.
+    if (s->indentation > 3 || !(list_item || underline || metadata ||
+                                valid_symbols[THEMATIC_BREAK])) {
         return false;
     }
-    advance(s, lexer);
-    size_t underscore_count = 1;
-    for (;;) {
-        if (lexer->lookahead == '_') {
-            underscore_count++;
-            advance(s, lexer);
-        } else if (lexer->lookahead == ' ' || lexer->lookahead == '\t') {
-            advance(s, lexer);
-        } else {
-            break;
+
+    size_t count = skip_run(s, lexer, marker);
+    uint16_t spaces = skip_spaces(s, lexer);
+    bool empty = at_line_end(lexer);
+    uint8_t column = s->column;
+    list_item = list_item && count == 1 && (spaces > 0 || empty) &&
+                can_start_list_item(s, !empty);
+    if (list_item) {
+        mark_end(s, lexer);
+    }
+    bool contiguous = empty;
+    while (lexer->lookahead == marker) {
+        count += skip_run(s, lexer, marker);
+        skip_spaces(s, lexer);
+    }
+
+    bool found = false;
+    if (at_line_end(lexer)) {
+        if (underline && contiguous) {
+            found = emit(lexer, SETEXT_H2_UNDERLINE);
+        } else if (count >= 3 && valid_symbols[THEMATIC_BREAK]) {
+            found = emit(lexer, THEMATIC_BREAK);
         }
     }
-    bool line_end = at_line_end(lexer);
-    if (underscore_count >= 3 && line_end && valid_symbols[THEMATIC_BREAK]) {
-        lexer->result_symbol = THEMATIC_BREAK;
+    if (found) {
         mark_end(s, lexer);
         s->indentation = 0;
+    } else if (list_item) {
+        // The rest of the line is read again
+        s->column = column;
+        return start_list_item(s, lexer, list_marker, 0, spaces, empty);
+    }
+    if (metadata && contiguous && count == 3 &&
+        parse_metadata(s, lexer, '-', MINUS_METADATA)) {
         return true;
     }
-    return false;
+    return found;
 }
 
 static bool parse_block_quote(Scanner *s, TSLexer *lexer,
                               const bool *valid_symbols) {
-    if (valid_symbols[BLOCK_QUOTE_START] && s->indentation <= 3) {
-        advance(s, lexer);
-        s->indentation = 0;
-        if (lexer->lookahead == ' ' || lexer->lookahead == '\t') {
-            s->indentation += advance(s, lexer) - 1;
-        }
-        lexer->result_symbol = BLOCK_QUOTE_START;
-        if (!s->simulate)
-            push_block(s, BLOCK_QUOTE);
-        return true;
+    if (!valid_symbols[BLOCK_QUOTE_START] || !match(s, lexer, BLOCK_QUOTE)) {
+        return false;
     }
-    return false;
+    open_block(s, BLOCK_QUOTE);
+    return emit(lexer, BLOCK_QUOTE_START);
 }
 
 static bool parse_atx_heading(Scanner *s, TSLexer *lexer,
                               const bool *valid_symbols) {
-    if (valid_symbols[ATX_H1_MARKER] && s->indentation <= 3) {
-        uint16_t level = 0;
-        while (lexer->lookahead == '#' && level <= 6) {
-            advance(s, lexer);
-            level++;
-        }
-        if (level <= 6 &&
-            (lexer->lookahead == ' ' || lexer->lookahead == '\t' ||
-             at_line_end(lexer))) {
-            lexer->result_symbol = ATX_H1_MARKER + (level - 1);
-            s->indentation = 0;
-            mark_end(s, lexer);
-            return true;
-        }
+    if (!valid_symbols[ATX_H1_MARKER] || s->indentation > 3) {
+        return false;
     }
-    return false;
+    size_t level = skip_run(s, lexer, '#');
+    if (level > 6 || !(at_space(lexer) || at_line_end(lexer))) {
+        return false;
+    }
+    s->indentation = 0;
+    // The markers for the six levels follow each other
+    return emit(lexer, (TokenType)(ATX_H1_MARKER + level - 1));
+}
+
+// A closing sequence includes its separating whitespace and must be the last
+// non-whitespace text on the line. Otherwise it is a part of the text.
+static bool parse_atx_heading_close(Scanner *s, TSLexer *lexer,
+                                    const bool *valid_symbols) {
+    s->indentation = 0;
+    skip_run(s, lexer, '#');
+    mark_end(s, lexer);
+    skip_spaces(s, lexer);
+    if (at_line_end(lexer)) {
+        mark_end(s, lexer);
+        return emit(lexer, ATX_HEADING_CLOSE);
+    }
+    return !valid_symbols[NO_TEXT_LINE] && emit(lexer, TEXT_LINE);
 }
 
 static bool parse_setext_underline(Scanner *s, TSLexer *lexer,
                                    const bool *valid_symbols) {
-    if (valid_symbols[SETEXT_H1_UNDERLINE] && s->indentation <= 3 &&
-        s->matched == s->open_blocks.size) {
-        while (lexer->lookahead == '=') {
-            advance(s, lexer);
-        }
-        while (lexer->lookahead == ' ' || lexer->lookahead == '\t') {
-            advance(s, lexer);
-        }
-        if (at_line_end(lexer)) {
-            lexer->result_symbol = SETEXT_H1_UNDERLINE;
-            mark_end(s, lexer);
-            return true;
-        }
+    if (!valid_symbols[SETEXT_H1_UNDERLINE] || s->indentation > 3 ||
+        !all_matched(s)) {
+        return false;
     }
-    return false;
+    skip_run(s, lexer, '=');
+    skip_spaces(s, lexer);
+    return at_line_end(lexer) && emit(lexer, SETEXT_H1_UNDERLINE);
 }
 
 static bool parse_plus(Scanner *s, TSLexer *lexer, const bool *valid_symbols) {
-    if (s->indentation <= 3 &&
-        (valid_symbols[LIST_MARKER_PLUS] ||
-         valid_symbols[LIST_MARKER_PLUS_DONT_INTERRUPT] ||
-         valid_symbols[PLUS_METADATA])) {
-        advance(s, lexer);
-        if (valid_symbols[PLUS_METADATA] && lexer->lookahead == '+') {
-            advance(s, lexer);
-            if (lexer->lookahead != '+') {
-                return false;
-            }
-            advance(s, lexer);
-            while (lexer->lookahead == ' ' || lexer->lookahead == '\t') {
-                advance(s, lexer);
-            }
-            if (lexer->lookahead != '\n' && lexer->lookahead != '\r') {
-                return false;
-            }
-            for (;;) {
-                // advance over newline
-                if (lexer->lookahead == '\r') {
-                    advance(s, lexer);
-                    if (lexer->lookahead == '\n') {
-                        advance(s, lexer);
-                    }
-                } else {
-                    advance(s, lexer);
-                }
-                // check for pluses
-                size_t plus_count = 0;
-                while (lexer->lookahead == '+') {
-                    plus_count++;
-                    advance(s, lexer);
-                }
-                if (plus_count == 3) {
-                    // if exactly 3 check if next symbol (after eventual
-                    // whitespace) is newline
-                    while (lexer->lookahead == ' ' ||
-                           lexer->lookahead == '\t') {
-                        advance(s, lexer);
-                    }
-                    if (at_line_end(lexer)) {
-                        // if so also consume newline
-                        if (lexer->lookahead == '\r') {
-                            advance(s, lexer);
-                            if (lexer->lookahead == '\n') {
-                                advance(s, lexer);
-                            }
-                        } else if (lexer->lookahead == '\n') {
-                            advance(s, lexer);
-                        }
-                        mark_end(s, lexer);
-                        lexer->result_symbol = PLUS_METADATA;
-                        return true;
-                    }
-                }
-                // otherwise consume rest of line
-                while (lexer->lookahead != '\n' && lexer->lookahead != '\r' &&
-                       !lexer->eof(lexer)) {
-                    advance(s, lexer);
-                }
-                // if end of file is reached, then this is not metadata
-                if (lexer->eof(lexer)) {
-                    break;
-                }
-            }
-        } else {
-            uint16_t extra_indentation = 0;
-            while (lexer->lookahead == ' ' || lexer->lookahead == '\t') {
-                extra_indentation += advance(s, lexer);
-            }
-            bool dont_interrupt = false;
-            if (at_line_end(lexer)) {
-                extra_indentation = 1;
-                dont_interrupt = true;
-            }
-            dont_interrupt =
-                dont_interrupt && s->matched == s->open_blocks.size;
-            if (extra_indentation >= 1 &&
-                (dont_interrupt ? valid_symbols[LIST_MARKER_PLUS_DONT_INTERRUPT]
-                                : valid_symbols[LIST_MARKER_PLUS])) {
-                lexer->result_symbol = dont_interrupt
-                                           ? LIST_MARKER_PLUS_DONT_INTERRUPT
-                                           : LIST_MARKER_PLUS;
-                extra_indentation--;
-                if (extra_indentation <= 3) {
-                    extra_indentation += s->indentation;
-                    s->indentation = 0;
-                } else {
-                    uint16_t temp = s->indentation;
-                    s->indentation = extra_indentation;
-                    extra_indentation = temp;
-                }
-                if (!s->simulate)
-                    push_block(s, (Block)(LIST_ITEM + extra_indentation));
-                return true;
-            }
-        }
+    if (s->indentation > 3 ||
+        !(valid_symbols[LIST_MARKER_PLUS] || valid_symbols[PLUS_METADATA])) {
+        return false;
     }
-    return false;
+    size_t count = skip_run(s, lexer, '+');
+    uint16_t spaces = skip_spaces(s, lexer);
+    bool empty = at_line_end(lexer);
+    if (count == 3 && valid_symbols[PLUS_METADATA]) {
+        return parse_metadata(s, lexer, '+', PLUS_METADATA);
+    }
+    return count == 1 && (spaces > 0 || empty) &&
+           valid_symbols[LIST_MARKER_PLUS] && can_start_list_item(s, !empty) &&
+           start_list_item(s, lexer, LIST_MARKER_PLUS, 0, spaces, empty);
 }
 
 static bool parse_ordered_list_marker(Scanner *s, TSLexer *lexer,
                                       const bool *valid_symbols) {
-    if (s->indentation <= 3 &&
-        (valid_symbols[LIST_MARKER_PARENTHESIS] ||
-         valid_symbols[LIST_MARKER_DOT] ||
-         valid_symbols[LIST_MARKER_PARENTHESIS_DONT_INTERRUPT] ||
-         valid_symbols[LIST_MARKER_DOT_DONT_INTERRUPT])) {
-        size_t digits = 0;
-        uint32_t number = 0;
-        while (is_ascii_digit(lexer->lookahead)) {
-            digits++;
-            if (digits <= 9) {
-                number = number * 10 + (uint32_t)(lexer->lookahead - '0');
-            }
-            advance(s, lexer);
-        }
-        // Only lists that start with 1 can interrupt a paragraph
-        bool dont_interrupt = number != 1;
-        if (digits <= 9) {
-            bool dot = false;
-            bool parenthesis = false;
-            if (lexer->lookahead == '.') {
-                advance(s, lexer);
-                dot = true;
-            } else if (lexer->lookahead == ')') {
-                advance(s, lexer);
-                parenthesis = true;
-            }
-            if (dot || parenthesis) {
-                uint16_t extra_indentation = 0;
-                while (lexer->lookahead == ' ' || lexer->lookahead == '\t') {
-                    extra_indentation += advance(s, lexer);
-                }
-                bool line_end = at_line_end(lexer);
-                if (line_end) {
-                    extra_indentation = 1;
-                    dont_interrupt = true;
-                }
-                dont_interrupt =
-                    dont_interrupt && s->matched == s->open_blocks.size;
-                TokenType marker =
-                    dot ? (dont_interrupt ? LIST_MARKER_DOT_DONT_INTERRUPT : LIST_MARKER_DOT)
-                        : (dont_interrupt ? LIST_MARKER_PARENTHESIS_DONT_INTERRUPT : LIST_MARKER_PARENTHESIS);
-                if (extra_indentation >= 1 && valid_symbols[marker]) {
-                    lexer->result_symbol = marker;
-                    extra_indentation--;
-                    if (extra_indentation <= 3) {
-                        extra_indentation += s->indentation;
-                        s->indentation = 0;
-                    } else {
-                        uint16_t temp = s->indentation;
-                        s->indentation = extra_indentation;
-                        extra_indentation = temp;
-                    }
-                    if (!s->simulate)
-                        push_block(
-                            s, (Block)(LIST_ITEM + extra_indentation + digits));
-                    return true;
-                }
-            }
-        }
+    if (s->indentation > 3 || !(valid_symbols[LIST_MARKER_PARENTHESIS] ||
+                                valid_symbols[LIST_MARKER_DOT])) {
+        return false;
     }
-    return false;
-}
-
-static bool parse_minus(Scanner *s, TSLexer *lexer, const bool *valid_symbols) {
-    if (s->indentation <= 3 &&
-        (valid_symbols[LIST_MARKER_MINUS] ||
-         valid_symbols[LIST_MARKER_MINUS_DONT_INTERRUPT] ||
-         valid_symbols[SETEXT_H2_UNDERLINE] || valid_symbols[THEMATIC_BREAK] ||
-         valid_symbols[MINUS_METADATA])) {
-        bool whitespace_after_minus = false;
-        bool minus_after_whitespace = false;
-        size_t minus_count = 0;
-        uint16_t extra_indentation = 0;
-        uint8_t column = s->column;
-
-        for (;;) {
-            if (lexer->lookahead == '-') {
-                if (minus_count == 1 && extra_indentation >= 1) {
-                    mark_end(s, lexer);
-                    column = s->column;
-                }
-                minus_count++;
-                advance(s, lexer);
-                minus_after_whitespace = whitespace_after_minus;
-            } else if (lexer->lookahead == ' ' || lexer->lookahead == '\t') {
-                if (minus_count == 1) {
-                    extra_indentation += advance(s, lexer);
-                } else {
-                    advance(s, lexer);
-                }
-                whitespace_after_minus = true;
-            } else {
-                break;
-            }
+    size_t digits = 0;
+    uint32_t number = 0;
+    while (is_ascii_digit(lexer->lookahead)) {
+        if (++digits > 9) {
+            return false;
         }
-        bool line_end = at_line_end(lexer);
-        bool dont_interrupt = false;
-        if (minus_count == 1 && line_end) {
-            extra_indentation = 1;
-            dont_interrupt = true;
-        }
-        dont_interrupt = dont_interrupt && s->matched == s->open_blocks.size;
-        bool thematic_break = minus_count >= 3 && line_end;
-        bool underline =
-            minus_count >= 1 && !minus_after_whitespace && line_end &&
-            s->matched ==
-                s->open_blocks
-                    .size; // setext heading can not break lazy continuation
-        bool list_marker_minus = minus_count >= 1 && extra_indentation >= 1;
-        bool success = false;
-        if (valid_symbols[SETEXT_H2_UNDERLINE] && underline) {
-            lexer->result_symbol = SETEXT_H2_UNDERLINE;
-            mark_end(s, lexer);
-            s->indentation = 0;
-            success = true;
-        } else if (valid_symbols[THEMATIC_BREAK] &&
-                   thematic_break) { // underline is false if list_marker_minus
-                                     // is true
-            lexer->result_symbol = THEMATIC_BREAK;
-            mark_end(s, lexer);
-            s->indentation = 0;
-            success = true;
-        } else if ((dont_interrupt
-                        ? valid_symbols[LIST_MARKER_MINUS_DONT_INTERRUPT]
-                        : valid_symbols[LIST_MARKER_MINUS]) &&
-                   list_marker_minus) {
-            if (minus_count == 1) {
-                mark_end(s, lexer);
-            } else {
-                // The whitespace after the mark is read again
-                s->column = column;
-            }
-            extra_indentation--;
-            if (extra_indentation <= 3) {
-                extra_indentation += s->indentation;
-                s->indentation = 0;
-            } else {
-                uint16_t temp = s->indentation;
-                s->indentation = extra_indentation;
-                extra_indentation = temp;
-            }
-            if (!s->simulate)
-                push_block(s, (Block)(LIST_ITEM + extra_indentation));
-            lexer->result_symbol = dont_interrupt
-                                       ? LIST_MARKER_MINUS_DONT_INTERRUPT
-                                       : LIST_MARKER_MINUS;
-            return true;
-        }
-        if (minus_count == 3 && (!minus_after_whitespace) && line_end &&
-            valid_symbols[MINUS_METADATA]) {
-            for (;;) {
-                // advance over newline
-                if (lexer->lookahead == '\r') {
-                    advance(s, lexer);
-                    if (lexer->lookahead == '\n') {
-                        advance(s, lexer);
-                    }
-                } else {
-                    advance(s, lexer);
-                }
-                // check for minuses
-                minus_count = 0;
-                while (lexer->lookahead == '-') {
-                    minus_count++;
-                    advance(s, lexer);
-                }
-                if (minus_count == 3) {
-                    // if exactly 3 check if next symbol (after eventual
-                    // whitespace) is newline
-                    while (lexer->lookahead == ' ' ||
-                           lexer->lookahead == '\t') {
-                        advance(s, lexer);
-                    }
-                    if (at_line_end(lexer)) {
-                        // if so also consume newline
-                        if (lexer->lookahead == '\r') {
-                            advance(s, lexer);
-                            if (lexer->lookahead == '\n') {
-                                advance(s, lexer);
-                            }
-                        } else if (lexer->lookahead == '\n') {
-                            advance(s, lexer);
-                        }
-                        mark_end(s, lexer);
-                        lexer->result_symbol = MINUS_METADATA;
-                        return true;
-                    }
-                }
-                // otherwise consume rest of line
-                while (lexer->lookahead != '\n' && lexer->lookahead != '\r' &&
-                       !lexer->eof(lexer)) {
-                    advance(s, lexer);
-                }
-                // if end of file is reached, then this is not metadata
-                if (lexer->eof(lexer)) {
-                    break;
-                }
-            }
-        }
-        if (success) {
-            return true;
-        }
+        number = number * 10 + (uint32_t)(lexer->lookahead - '0');
+        advance(s, lexer);
     }
-    return false;
+    if (lexer->lookahead != '.' && lexer->lookahead != ')') {
+        return false;
+    }
+    TokenType marker =
+        lexer->lookahead == '.' ? LIST_MARKER_DOT : LIST_MARKER_PARENTHESIS;
+    advance(s, lexer);
+    uint16_t spaces = skip_spaces(s, lexer);
+    bool empty = at_line_end(lexer);
+    return (spaces > 0 || empty) && valid_symbols[marker] &&
+           can_start_list_item(s, number == 1 && !empty) &&
+           start_list_item(s, lexer, marker, digits, spaces, empty);
 }
 
 static bool is_one_of(const char *name, const char *const *names) {
@@ -1048,20 +574,6 @@ static bool is_one_of(const char *name, const char *const *names) {
         }
     }
     return false;
-}
-
-static bool at_space(const TSLexer *lexer) {
-    return lexer->lookahead == ' ' || lexer->lookahead == '\t';
-}
-
-// Consume spaces and tabs, and return whether there were any
-static bool skip_spaces(Scanner *s, TSLexer *lexer) {
-    bool found = false;
-    while (at_space(lexer)) {
-        advance(s, lexer);
-        found = true;
-    }
-    return found;
 }
 
 // See https://spec.commonmark.org/0.31.2/#attribute-value-specification
@@ -1091,7 +603,7 @@ static bool skip_attribute_value(Scanner *s, TSLexer *lexer) {
 // Consume the attributes of an open tag up to `/` or `>`, see
 // https://spec.commonmark.org/0.31.2/#attribute
 static bool skip_attributes(Scanner *s, TSLexer *lexer) {
-    bool had_whitespace = skip_spaces(s, lexer);
+    bool had_whitespace = skip_spaces(s, lexer) > 0;
     while (lexer->lookahead != '/' && lexer->lookahead != '>') {
         if (!had_whitespace ||
             !(is_ascii_letter(lexer->lookahead) || lexer->lookahead == '_' ||
@@ -1103,21 +615,21 @@ static bool skip_attributes(Scanner *s, TSLexer *lexer) {
                lexer->lookahead == ':' || lexer->lookahead == '-') {
             advance(s, lexer);
         }
-        had_whitespace = skip_spaces(s, lexer);
+        had_whitespace = skip_spaces(s, lexer) > 0;
         if (lexer->lookahead == '=') {
             advance(s, lexer);
             skip_spaces(s, lexer);
             if (!skip_attribute_value(s, lexer)) {
                 return false;
             }
-            had_whitespace = skip_spaces(s, lexer);
+            had_whitespace = skip_spaces(s, lexer) > 0;
         }
     }
     return true;
 }
 
-// Returns the HTML block that starts at this `<`, or 0 (which is not an HTML
-// block) if there is none. See https://spec.commonmark.org/0.31.2/#html-blocks
+// Returns the HTML block that starts at this `<`, if there is one. See
+// https://spec.commonmark.org/0.31.2/#html-blocks
 static Block html_block(Scanner *s, TSLexer *lexer) {
     advance(s, lexer);
     if (lexer->lookahead == '?') {
@@ -1131,7 +643,7 @@ static Block html_block(Scanner *s, TSLexer *lexer) {
         bool comment = lexer->lookahead == '-';
         for (const char *chr = comment ? "--" : "[CDATA["; *chr != 0; chr++) {
             if (lexer->lookahead != *chr) {
-                return 0;
+                return NO_BLOCK;
             }
             advance(s, lexer);
         }
@@ -1143,7 +655,7 @@ static Block html_block(Scanner *s, TSLexer *lexer) {
         advance(s, lexer);
     }
     if (!is_ascii_letter(lexer->lookahead)) {
-        return 0;
+        return NO_BLOCK;
     }
     // The longest known name has 10 characters
     char name[12] = {0};
@@ -1169,40 +681,37 @@ static Block html_block(Scanner *s, TSLexer *lexer) {
     if (closing) {
         skip_spaces(s, lexer);
     } else if (!skip_attributes(s, lexer)) {
-        return 0;
+        return NO_BLOCK;
     }
     if (lexer->lookahead == '/' && (known || !closing)) {
         advance(s, lexer);
     }
     if (lexer->lookahead != '>') {
-        return 0;
+        return NO_BLOCK;
     }
     advance(s, lexer);
     if (known) {
         return HTML_BLOCK_6;
     }
     skip_spaces(s, lexer);
-    return at_line_end(lexer) && !in_paragraph(s) ? HTML_BLOCK_6 : 0;
+    return at_line_end(lexer) && !in_paragraph(s) ? HTML_BLOCK_6 : NO_BLOCK;
 }
 
-// The start token is zero width, since the first line can meet the end condition
-// as well. It is part of the first line for this, e.g. in `<!-->`.
+// The start token is zero width, since the first line can meet the end
+// condition as well, e.g. `<!-->`.
 static bool parse_html_block(Scanner *s, TSLexer *lexer,
                              const bool *valid_symbols) {
     if (!valid_symbols[HTML_BLOCK_START] || s->indentation > 3) {
         return false;
     }
     Block block = html_block(s, lexer);
-    if (block == 0) {
+    if (block == NO_BLOCK) {
         return false;
     }
-    if (!s->simulate) {
-        push_block(s, block);
-    }
+    open_block(s, block);
     s->marked = true;
     s->indentation = 0;
-    lexer->result_symbol = HTML_BLOCK_START;
-    return true;
+    return emit(lexer, HTML_BLOCK_START);
 }
 
 static bool ends_with(const char *text, size_t length, const char *end) {
@@ -1236,9 +745,7 @@ static bool is_html_block_end(Block block, const char *text, size_t length) {
 // heading, the text ends before anything that may be the closing sequence.
 static bool parse_text_line(Scanner *s, TSLexer *lexer,
                             const bool *valid_symbols) {
-    Block block = s->open_blocks.size > 0
-                      ? s->open_blocks.items[s->open_blocks.size - 1]
-                      : BLOCK_QUOTE;
+    Block block = last_block(s);
     bool html = block >= HTML_BLOCK_1 && block <= HTML_BLOCK_5;
     // The last characters in lower case. The longest end is `</textarea>`.
     char text[11];
@@ -1247,9 +754,7 @@ static bool parse_text_line(Scanner *s, TSLexer *lexer,
     while (!at_line_end(lexer)) {
         if (after_space && lexer->lookahead == '#' &&
             valid_symbols[ATX_HEADING_CLOSE]) {
-            while (lexer->lookahead == '#') {
-                advance(s, lexer);
-            }
+            skip_run(s, lexer, '#');
             if (at_space(lexer) || at_line_end(lexer)) {
                 break;
             }
@@ -1259,8 +764,10 @@ static bool parse_text_line(Scanner *s, TSLexer *lexer,
                 memmove(text, text + 1, --length);
             }
             int32_t chr = lexer->lookahead;
-            text[length++] =
-                (char)(is_ascii_letter(chr) ? chr | 0x20 : chr < 0x80 ? chr : 0);
+            if (is_ascii_letter(chr)) {
+                chr |= 0x20;
+            }
+            text[length++] = (char)(chr < 0x80 ? chr : 0);
             if (chr == '>' && is_html_block_end(block, text, length)) {
                 s->state |= STATE_CLOSE_BLOCK;
             }
@@ -1272,15 +779,14 @@ static bool parse_text_line(Scanner *s, TSLexer *lexer,
         }
     }
     s->indentation = 0;
-    lexer->result_symbol = TEXT_LINE;
-    return true;
+    return emit(lexer, TEXT_LINE);
 }
 
-// Text that does not start any other block. A paragraph starts with a zero width
-// token, since the scanner has to look at the next line before to exclude a
-// table. It may also be a link reference definition if it starts with a `[`, or
-// the title of one. Then the grammar parses both with smaller tokens, until the
-// definition is ruled out.
+// Text that does not start any other block. A paragraph starts with a zero
+// width token, since the scanner has to look at the next line first to exclude
+// a table. It may also be a link reference definition if it starts with a `[`,
+// or the title of one. Then the grammar parses both with smaller tokens, until
+// the definition is ruled out.
 static bool parse_text(Scanner *s, TSLexer *lexer, const bool *valid_symbols,
                        int32_t first) {
     if (valid_symbols[PARAGRAPH_START]) {
@@ -1289,8 +795,7 @@ static bool parse_text(Scanner *s, TSLexer *lexer, const bool *valid_symbols,
             return false;
         }
         s->indentation = 0;
-        lexer->result_symbol = PARAGRAPH_START;
-        return true;
+        return emit(lexer, PARAGRAPH_START);
     }
     return valid_symbols[TEXT_LINE] && !valid_symbols[NO_TEXT_LINE] &&
            parse_text_line(s, lexer, valid_symbols);
@@ -1300,19 +805,59 @@ static bool parse_text(Scanner *s, TSLexer *lexer, const bool *valid_symbols,
 // table row.
 static bool parse_lone_pipe(Scanner *s, TSLexer *lexer) {
     advance(s, lexer);
-    while (lexer->lookahead == ' ' || lexer->lookahead == '\t') {
-        advance(s, lexer);
-    }
+    skip_spaces(s, lexer);
     return at_line_end(lexer);
 }
 
-// Looks for a delimiter row in the next line that has as many cells as this one.
-// The start of this line may have been consumed already, see `advance`.
+// Consume a delimiter row, and return its number of cells, or 0 if there is
+// none
+static size_t skip_delimiter_row(Scanner *s, TSLexer *lexer) {
+    size_t cells = 0;
+    // A row of only `-` is a setext underline
+    bool only_minus = true;
+    if (lexer->lookahead == '|') {
+        only_minus = false;
+        advance(s, lexer);
+    }
+    bool list_item = only_minus;
+    do {
+        skip_spaces(s, lexer);
+        // The row may end with a pipe
+        if (cells > 0 && at_line_end(lexer)) {
+            break;
+        }
+        if (lexer->lookahead == ':') {
+            only_minus = false;
+            list_item = false;
+            advance(s, lexer);
+        }
+        size_t length = skip_run(s, lexer, '-');
+        list_item = list_item && length == 1 && at_space(lexer);
+        // Every cell needs a `-`
+        if (length == 0 || list_item) {
+            return 0;
+        }
+        cells++;
+        if (lexer->lookahead == ':') {
+            only_minus = false;
+            advance(s, lexer);
+        }
+        skip_spaces(s, lexer);
+        if (lexer->lookahead != '|') {
+            break;
+        }
+        only_minus = false;
+        advance(s, lexer);
+    } while (true);
+    return only_minus || !at_line_end(lexer) ? 0 : cells;
+}
+
+// Look for a delimiter row in the next line that has as many cells as this
+// line, whose start may have been consumed already, see `advance`
 static bool parse_pipe_table(Scanner *s, TSLexer *lexer, bool starting_pipe) {
     bool empty = starting_pipe;
     while (!at_line_end(lexer)) {
-        if (lexer->lookahead != ' ' && lexer->lookahead != '\t' &&
-            s->pipe_count > 0) {
+        if (!at_space(lexer) && s->pipe_count > 0) {
             empty = false;
         }
         advance(s, lexer);
@@ -1324,365 +869,245 @@ static bool parse_pipe_table(Scanner *s, TSLexer *lexer, bool starting_pipe) {
     size_t cell_count =
         s->pipe_count + 1 - (starting_pipe ? 1 : 0) - (s->ending_pipe ? 1 : 0);
 
-    // check the following line for a delimiter row
-    // parse a newline
-    if (lexer->lookahead == '\n') {
-        advance(s, lexer);
-    } else if (lexer->lookahead == '\r') {
-        advance(s, lexer);
-        if (lexer->lookahead == '\n') {
-            advance(s, lexer);
-        }
-    } else {
+    if (!skip_newline(s, lexer)) {
         return false;
     }
+    for (uint8_t i = 0; i < s->open_block_count; i++) {
+        if (!match(s, lexer, s->open_blocks[i])) {
+            return false;
+        }
+    }
+    s->indentation += skip_spaces(s, lexer);
+    return s->indentation <= 3 && skip_delimiter_row(s, lexer) == cell_count &&
+           emit(lexer, PIPE_TABLE_START);
+}
+
+// Look for the start or end of a block based on the first character after the
+// whitespace of a line
+static bool parse_block(Scanner *s, TSLexer *lexer, const bool *valid_symbols) {
+    switch (lexer->lookahead) {
+        case '`':
+            return parse_fenced_code_block(s, lexer, valid_symbols, '`',
+                                           FENCED_CODE_BLOCK_START_BACKTICK,
+                                           FENCED_CODE_BLOCK_END_BACKTICK);
+        case '~':
+            return parse_fenced_code_block(s, lexer, valid_symbols, '~',
+                                           FENCED_CODE_BLOCK_START_TILDE,
+                                           FENCED_CODE_BLOCK_END_TILDE);
+        case '*':
+        case '-':
+        case '_':
+            return parse_marker_run(s, lexer, valid_symbols,
+                                    (char)lexer->lookahead);
+        case '+':
+            return parse_plus(s, lexer, valid_symbols);
+        case '>':
+            return parse_block_quote(s, lexer, valid_symbols);
+        case '#':
+            return parse_atx_heading(s, lexer, valid_symbols);
+        case '=':
+            return parse_setext_underline(s, lexer, valid_symbols);
+        case '<':
+            return parse_html_block(s, lexer, valid_symbols);
+        default:
+            return is_ascii_digit(lexer->lookahead) &&
+                   parse_ordered_list_marker(s, lexer, valid_symbols);
+    }
+}
+
+static bool scan_line_ending(Scanner *s, TSLexer *lexer,
+                             const bool *valid_symbols);
+
+// Scan a token in a line whose open blocks have been matched
+static bool scan_line(Scanner *s, TSLexer *lexer, const bool *valid_symbols) {
+    bool has_whitespace = at_space(lexer);
+    s->indentation += skip_spaces(s, lexer);
+    bool line_end = at_line_end(lexer);
+
+    if (valid_symbols[INDENTED_CHUNK_START] && !in_paragraph(s) &&
+        s->indentation >= 4 && !line_end) {
+        s->indentation -= 4;
+        open_block(s, INDENTED_CODE_BLOCK);
+        return emit(lexer, INDENTED_CHUNK_START);
+    }
+    if (line_end) {
+        // Only whitespace was left. It becomes part of the token.
+        if (valid_symbols[TOKEN_EOF] && lexer->eof(lexer)) {
+            return emit(lexer, TOKEN_EOF);
+        }
+        if (valid_symbols[BLANK_LINE_START]) {
+            return emit(lexer, BLANK_LINE_START);
+        }
+        if (lexer->eof(lexer)) {
+            return valid_symbols[TEXT_LINE] && !valid_symbols[NO_TEXT_LINE] &&
+                   emit(lexer, TEXT_LINE);
+        }
+        return scan_line_ending(s, lexer, valid_symbols);
+    }
+    if (lexer->lookahead == '#' && valid_symbols[ATX_HEADING_CLOSE] &&
+        has_whitespace) {
+        return parse_atx_heading_close(s, lexer, valid_symbols);
+    }
+
+    // Some tokens are zero width: tables, HTML blocks and paragraphs. They can
+    // start with the same characters as other blocks, so mark this position,
+    // and go on with the rest of the line if there is no other block.
+    int32_t first = lexer->lookahead;
+    mark_end(s, lexer);
+    s->marked = false;
+    s->escaped = false;
+    s->ending_pipe = false;
+    s->pipe_count = 0;
+    if (parse_block(s, lexer, valid_symbols)) {
+        if (!s->marked) {
+            mark_end(s, lexer);
+        }
+        return true;
+    }
+    return (valid_symbols[PIPE_TABLE_START] && !s->marked &&
+            parse_pipe_table(s, lexer, first == '|')) ||
+           parse_text(s, lexer, valid_symbols, first);
+}
+
+// Match the open blocks at the start of a line, or close the ones that do not
+// match. Returns false for a lazy continuation line.
+static bool match_blocks(Scanner *s, TSLexer *lexer) {
+    bool found = false;
+    while (!all_matched(s)) {
+        if (s->matched == s->open_block_count - 1 &&
+            (s->state & STATE_CLOSE_BLOCK)) {
+            if (!found) {
+                s->state &= ~STATE_CLOSE_BLOCK;
+            }
+            break;
+        }
+        if (!match(s, lexer, s->open_blocks[s->matched])) {
+            if (s->state & STATE_WAS_SOFT_LINE_BREAK) {
+                set_matching(s, false);
+            }
+            break;
+        }
+        found = true;
+        s->matched++;
+    }
+    if (!found) {
+        if (s->state & STATE_WAS_SOFT_LINE_BREAK) {
+            return false;
+        }
+        s->open_block_count--;
+    }
+    if (found && all_matched(s) && last_block(s) == HTML_BLOCK_6) {
+        // The block ends after a blank line
+        mark_end(s, lexer);
+        uint8_t column = s->column;
+        skip_spaces(s, lexer);
+        if (at_line_end(lexer)) {
+            s->state |= STATE_CLOSE_BLOCK;
+        }
+        s->column = column;
+    }
+    if (all_matched(s)) {
+        set_matching(s, false);
+    }
+    return emit(lexer, found ? BLOCK_CONTINUATION : BLOCK_CLOSE);
+}
+
+// Whether the paragraph or table goes on in the next line, which starts here.
+// It ends at a blank line, and at any block that can interrupt a paragraph.
+static bool is_continued(Scanner *s, TSLexer *lexer,
+                         const bool *valid_symbols) {
+    bool table = valid_symbols[PIPE_TABLE_LINE_ENDING];
+    if (lexer->eof(lexer)) {
+        return false;
+    }
+    // A table also ends at an indented code block, and at a line with only `|`
+    if (table && s->indentation > 3) {
+        return false;
+    }
+    if (table && lexer->lookahead == '|') {
+        return !parse_lone_pipe(s, lexer);
+    }
+    bool interrupt_symbols[NUM_TOKEN_TYPES];
+    memcpy(interrupt_symbols, paragraph_interrupt_symbols,
+           sizeof(interrupt_symbols));
+    // A row can look like the start of another table
+    interrupt_symbols[PIPE_TABLE_START] =
+        !table && !valid_symbols[NO_PIPE_TABLE];
+    return !scan_line(s, lexer, interrupt_symbols);
+}
+
+static bool scan_line_ending(Scanner *s, TSLexer *lexer,
+                             const bool *valid_symbols) {
+    bool table = valid_symbols[PIPE_TABLE_LINE_ENDING];
+    bool soft = valid_symbols[SOFT_LINE_ENDING] || table;
+    if (!(soft || valid_symbols[LINE_ENDING]) || !skip_newline(s, lexer)) {
+        return false;
+    }
+    mark_end(s, lexer);
+    if (soft && !(s->state & STATE_CLOSE_BLOCK)) {
+        // Look at the next line to see whether the paragraph or table goes on
+        s->simulate = true;
+        s->matched = 0;
+        while (!all_matched(s) &&
+               match(s, lexer, s->open_blocks[s->matched])) {
+            s->matched++;
+        }
+        bool any_matched = s->matched > 0;
+        bool can_continue = !table || all_matched(s);
+        s->indentation += skip_spaces(s, lexer);
+        if (is_continued(s, lexer, valid_symbols) && can_continue) {
+            s->matched = 0;
+            s->indentation = 0;
+            s->column = 0;
+            set_matching(s, any_matched);
+            if (table) {
+                return emit(lexer, PIPE_TABLE_LINE_ENDING);
+            }
+            s->state |= STATE_WAS_SOFT_LINE_BREAK;
+            return emit(lexer, SOFT_LINE_ENDING);
+        }
+    }
+    s->matched = 0;
     s->indentation = 0;
     s->column = 0;
-    for (;;) {
-        if (lexer->lookahead == ' ' || lexer->lookahead == '\t') {
-            s->indentation += advance(s, lexer);
-        } else {
-            break;
-        }
-    }
-    s->simulate = true;
-    uint8_t matched_temp = 0;
-    while (matched_temp < (uint8_t)s->open_blocks.size) {
-        if (match(s, lexer, s->open_blocks.items[matched_temp])) {
-            matched_temp++;
-        } else {
-            return false;
-        }
-    }
-
-    while (lexer->lookahead == ' ' || lexer->lookahead == '\t') {
-        s->indentation += advance(s, lexer);
-    }
-    if (s->indentation > 3) {
-        return false;
-    }
-
-    // check if delimiter row has the same number of cells
-    size_t delimiter_cell_count = 0;
-    // a row of only `-` is a setext underline
-    bool only_minus = true;
-    bool first_minus = false;
-    if (lexer->lookahead == '|') {
-        only_minus = false;
-        advance(s, lexer);
-    } else if (lexer->lookahead == '-') {
-        // a list item
-        advance(s, lexer);
-        if (lexer->lookahead == ' ' || lexer->lookahead == '\t') {
-            return false;
-        }
-        first_minus = true;
-    }
-    for (;;) {
-        while (lexer->lookahead == ' ' || lexer->lookahead == '\t') {
-            advance(s, lexer);
-        }
-        // the row may end with a pipe
-        if (delimiter_cell_count > 0 && at_line_end(lexer)) {
-            break;
-        }
-        if (lexer->lookahead == ':' && !first_minus) {
-            only_minus = false;
-            advance(s, lexer);
-        }
-        // a row with an empty cell is not a delimiter row
-        if (lexer->lookahead != '-' && !first_minus) {
-            return false;
-        }
-        first_minus = false;
-        while (lexer->lookahead == '-') {
-            advance(s, lexer);
-        }
-        delimiter_cell_count++;
-        if (lexer->lookahead == ':') {
-            only_minus = false;
-            advance(s, lexer);
-        }
-        while (lexer->lookahead == ' ' || lexer->lookahead == '\t') {
-            advance(s, lexer);
-        }
-        if (lexer->lookahead == '|') {
-            only_minus = false;
-            advance(s, lexer);
-            continue;
-        }
-        if (!at_line_end(lexer)) {
-            return false;
-        } else {
-            break;
-        }
-    }
-    // if the cell counts are not equal then this is not a table
-    if (only_minus || cell_count != delimiter_cell_count) {
-        return false;
-    }
-
-    lexer->result_symbol = PIPE_TABLE_START;
-    return true;
+    set_matching(s, s->open_block_count > 0);
+    s->state &= ~STATE_WAS_SOFT_LINE_BREAK;
+    return valid_symbols[LINE_ENDING] && emit(lexer, LINE_ENDING);
 }
 
 static bool scan(Scanner *s, TSLexer *lexer, const bool *valid_symbols) {
-    // Once `MAX_OPEN_BLOCKS` blocks are open, block markers are parsed as text
-    bool limited_valid_symbols[NUM_TOKEN_TYPES];
-    bool no_interrupt_symbols[NUM_TOKEN_TYPES];
-    if (s->open_blocks.size >= MAX_OPEN_BLOCKS) {
-        for (int i = 0; i < NUM_TOKEN_TYPES; i++) {
-            limited_valid_symbols[i] = valid_symbols[i] && !opens_block((TokenType)i);
-        }
-        valid_symbols = limited_valid_symbols;
-    }
-    // A normal tree-sitter rule decided that the current branch is invalid and
-    // now "requests" an error to stop the branch
+    // The grammar found that the current parse branch is invalid. Stop it with
+    // a token that is never valid.
     if (valid_symbols[TRIGGER_ERROR]) {
-        return error(lexer);
+        return emit(lexer, ERROR);
     }
-
     // Close the inner most block after the next line break as requested. See
     // `$._close_block` in grammar.js
     if (valid_symbols[CLOSE_BLOCK]) {
         s->state |= STATE_CLOSE_BLOCK;
-        lexer->result_symbol = CLOSE_BLOCK;
-        return true;
+        return emit(lexer, CLOSE_BLOCK);
     }
-
-    // if we are at the end of the file and there are still open blocks close
-    // them all
     if (lexer->eof(lexer)) {
         if (valid_symbols[TOKEN_EOF]) {
-            lexer->result_symbol = TOKEN_EOF;
-            return true;
+            return emit(lexer, TOKEN_EOF);
         }
-        if (s->open_blocks.size > 0) {
-            lexer->result_symbol = BLOCK_CLOSE;
-            if (!s->simulate)
-                pop_block(s);
-            return true;
+        if (s->open_block_count == 0) {
+            return false;
         }
-        return false;
+        s->open_block_count--;
+        return emit(lexer, BLOCK_CLOSE);
     }
-
     if (valid_symbols[PIPE_TABLE_EMPTY_CELL] && lexer->lookahead == '|') {
-        lexer->result_symbol = PIPE_TABLE_EMPTY_CELL;
-        return true;
+        return emit(lexer, PIPE_TABLE_EMPTY_CELL);
     }
 
     // Nothing is left to match or to close. An incremental parse can get here
     // from the end of the old input, which closes blocks without matching them.
-    if (s->matched >= s->open_blocks.size) {
-        s->state &= (~STATE_MATCHING);
+    if (s->matched >= s->open_block_count) {
+        set_matching(s, false);
     }
-
-    if (!(s->state & STATE_MATCHING)) {
-        // Parse any preceeding whitespace and remember its length. This makes a
-        // lot of parsing quite a bit easier.
-        bool has_whitespace = lexer->lookahead == ' ' || lexer->lookahead == '\t';
-        for (;;) {
-            if (lexer->lookahead == ' ' || lexer->lookahead == '\t') {
-                s->indentation += advance(s, lexer);
-            } else {
-                break;
-            }
-        }
-        // A link reference definition ends at a soft line break if the next line
-        // cannot interrupt a paragraph. So do not start these blocks here.
-        if (s->state & STATE_WAS_SOFT_LINE_BREAK && !s->simulate) {
-            memcpy(no_interrupt_symbols, valid_symbols,
-                   sizeof(no_interrupt_symbols));
-            no_interrupt_symbols[INDENTED_CHUNK_START] = false;
-            for (int i = LIST_MARKER_MINUS_DONT_INTERRUPT;
-                 i <= LIST_MARKER_DOT_DONT_INTERRUPT; i++) {
-                no_interrupt_symbols[i] = false;
-            }
-            valid_symbols = no_interrupt_symbols;
-        }
-        // We are not matching. This is where the parsing logic for most
-        // "normal" token is. Most importantly parsing logic for the start of
-        // new blocks.
-        if (valid_symbols[INDENTED_CHUNK_START]) {
-            if (s->indentation >= 4 && !at_line_end(lexer)) {
-                lexer->result_symbol = INDENTED_CHUNK_START;
-                if (!s->simulate)
-                    push_block(s, INDENTED_CODE_BLOCK);
-                s->indentation -= 4;
-                return true;
-            }
-        }
-        // Only whitespace was left. It becomes part of the token, like the
-        // whitespace before a line ending.
-        if (lexer->eof(lexer)) {
-            if (valid_symbols[TOKEN_EOF]) {
-                lexer->result_symbol = TOKEN_EOF;
-                return true;
-            }
-            if (valid_symbols[BLANK_LINE_START]) {
-                lexer->result_symbol = BLANK_LINE_START;
-                return true;
-            }
-            if (valid_symbols[TEXT_LINE] && !valid_symbols[NO_TEXT_LINE]) {
-                lexer->result_symbol = TEXT_LINE;
-                return true;
-            }
-        }
-        // Some tokens are zero width: tables, HTML blocks and paragraphs. They
-        // can start with the same characters as other blocks, so mark this
-        // position, and go on with the rest of the line if there is no other
-        // block.
-        bool line_end = at_line_end(lexer);
-        int32_t first = lexer->lookahead;
-        if (!line_end) {
-            mark_end(s, lexer);
-        }
-        s->marked = false;
-        s->escaped = false;
-        s->ending_pipe = false;
-        s->pipe_count = 0;
-        bool found = false;
-        // Decide which tokens to consider based on the first non-whitespace
-        // character
-        switch (lexer->lookahead) {
-            case '\r':
-            case '\n':
-                if (valid_symbols[BLANK_LINE_START]) {
-                    // A blank line token is actually just 0 width, so do not
-                    // consume the characters
-                    lexer->result_symbol = BLANK_LINE_START;
-                    return true;
-                }
-                break;
-            case '`':
-                // A backtick could mark the beginning or ending of a fenced
-                // code block.
-                found = parse_fenced_code_block(s, '`', lexer, valid_symbols);
-                break;
-            case '~':
-                // A tilde could mark the beginning or ending of a fenced code
-                // block.
-                found = parse_fenced_code_block(s, '~', lexer, valid_symbols);
-                break;
-            case '*':
-                // A star could either mark  a list item or a thematic break.
-                // This code is similar to the code for '_' and '+'.
-                found = parse_star(s, lexer, valid_symbols);
-                break;
-            case '_':
-                found = parse_thematic_break_underscore(s, lexer, valid_symbols);
-                break;
-            case '>':
-                // A '>' could mark the beginning of a block quote
-                found = parse_block_quote(s, lexer, valid_symbols);
-                break;
-            case '#':
-                // A closing sequence includes its separating whitespace and
-                // must be the last non-whitespace text on the line.
-                if (valid_symbols[ATX_HEADING_CLOSE] && has_whitespace) {
-                    while (lexer->lookahead == '#') {
-                        advance(s, lexer);
-                    }
-                    mark_end(s, lexer);
-                    skip_spaces(s, lexer);
-                    if (!at_line_end(lexer)) {
-                        lexer->result_symbol = TEXT_LINE;
-                        return !valid_symbols[NO_TEXT_LINE];
-                    }
-                    mark_end(s, lexer);
-                    lexer->result_symbol = ATX_HEADING_CLOSE;
-                    s->indentation = 0;
-                    return true;
-                }
-                found = parse_atx_heading(s, lexer, valid_symbols);
-                break;
-            case '=':
-                // A '=' could mark a setext underline
-                found = parse_setext_underline(s, lexer, valid_symbols);
-                break;
-            case '+':
-                // A '+' could be a list marker
-                found = parse_plus(s, lexer, valid_symbols);
-                break;
-            case '0':
-            case '1':
-            case '2':
-            case '3':
-            case '4':
-            case '5':
-            case '6':
-            case '7':
-            case '8':
-            case '9':
-                // A number could be a list marker (if followed by a dot or a
-                // parenthesis)
-                found = parse_ordered_list_marker(s, lexer, valid_symbols);
-                break;
-            case '-':
-                // A minus could mark a list marker, a thematic break or a
-                // setext underline
-                found = parse_minus(s, lexer, valid_symbols);
-                break;
-            case '<':
-                // A < could mark the beginning of a html block
-                found = parse_html_block(s, lexer, valid_symbols);
-                break;
-        }
-        if (found) {
-            if (!s->marked) {
-                mark_end(s, lexer);
-            }
-            return true;
-        }
-        if (!line_end) {
-            return (valid_symbols[PIPE_TABLE_START] && !s->marked &&
-                    parse_pipe_table(s, lexer, first == '|')) ||
-                   parse_text(s, lexer, valid_symbols, first);
-        }
-    } else { // we are in the state of trying to match all currently open blocks
-        bool partial_success = false;
-        while (s->matched < (uint8_t)s->open_blocks.size) {
-            if (s->matched == (uint8_t)s->open_blocks.size - 1 &&
-                (s->state & STATE_CLOSE_BLOCK)) {
-                if (!partial_success)
-                    s->state &= ~STATE_CLOSE_BLOCK;
-                break;
-            }
-            if (match(s, lexer, s->open_blocks.items[s->matched])) {
-                partial_success = true;
-                s->matched++;
-            } else {
-                if (s->state & STATE_WAS_SOFT_LINE_BREAK) {
-                    s->state &= (~STATE_MATCHING);
-                }
-                break;
-            }
-        }
-        if (partial_success) {
-            if (s->matched == s->open_blocks.size &&
-                s->open_blocks.items[s->matched - 1] == HTML_BLOCK_6) {
-                // The block ends after a blank line
-                mark_end(s, lexer);
-                uint8_t column = s->column;
-                skip_spaces(s, lexer);
-                if (lexer->lookahead == '\n' || lexer->lookahead == '\r') {
-                    s->state |= STATE_CLOSE_BLOCK;
-                }
-                s->column = column;
-            }
-            if (s->matched == s->open_blocks.size) {
-                s->state &= (~STATE_MATCHING);
-            }
-            lexer->result_symbol = BLOCK_CONTINUATION;
-            return true;
-        }
-
-        if (!(s->state & STATE_WAS_SOFT_LINE_BREAK)) {
-            lexer->result_symbol = BLOCK_CLOSE;
-            pop_block(s);
-            if (s->matched == s->open_blocks.size) {
-                s->state &= (~STATE_MATCHING);
-            }
+    if (s->state & STATE_MATCHING) {
+        if (match_blocks(s, lexer)) {
             return true;
         }
         // A lazy continuation line is always text
@@ -1690,162 +1115,50 @@ static bool scan(Scanner *s, TSLexer *lexer, const bool *valid_symbols) {
             mark_end(s, lexer);
             return parse_text(s, lexer, valid_symbols, lexer->lookahead);
         }
+    } else {
+        bool limited_symbols[NUM_TOKEN_TYPES];
+        if (s->open_block_count >= MAX_OPEN_BLOCKS) {
+            memcpy(limited_symbols, valid_symbols, sizeof(limited_symbols));
+            for (size_t i = 0; i < sizeof(block_start_symbols) /
+                                       sizeof(block_start_symbols[0]); i++) {
+                limited_symbols[block_start_symbols[i]] = false;
+            }
+            valid_symbols = limited_symbols;
+        }
+        return scan_line(s, lexer, valid_symbols);
     }
-
-    // The parser just encountered a line break. Setup the state correspondingly
-    if ((valid_symbols[LINE_ENDING] || valid_symbols[SOFT_LINE_ENDING] ||
-         valid_symbols[PIPE_TABLE_LINE_ENDING]) &&
-        (lexer->lookahead == '\n' || lexer->lookahead == '\r')) {
-        if (lexer->lookahead == '\r') {
-            advance(s, lexer);
-            if (lexer->lookahead == '\n') {
-                advance(s, lexer);
-            }
-        } else {
-            advance(s, lexer);
-        }
-        s->indentation = 0;
-        s->column = 0;
-        if (!(s->state & STATE_CLOSE_BLOCK) &&
-            (valid_symbols[SOFT_LINE_ENDING] ||
-             valid_symbols[PIPE_TABLE_LINE_ENDING])) {
-            lexer->mark_end(lexer);
-            for (;;) {
-                if (lexer->lookahead == ' ' || lexer->lookahead == '\t') {
-                    s->indentation += advance(s, lexer);
-                } else {
-                    break;
-                }
-            }
-            s->simulate = true;
-            uint8_t matched_temp = s->matched;
-            s->matched = 0;
-            bool one_will_be_matched = false;
-            while (s->matched < (uint8_t)s->open_blocks.size) {
-                if (match(s, lexer, s->open_blocks.items[s->matched])) {
-                    s->matched++;
-                    one_will_be_matched = true;
-                } else {
-                    break;
-                }
-            }
-            bool all_will_be_matched = s->matched == s->open_blocks.size;
-            // The markers of the open blocks can be followed by whitespace
-            while (lexer->lookahead == ' ' || lexer->lookahead == '\t') {
-                s->indentation += advance(s, lexer);
-            }
-            // A table ends at the same blocks as a paragraph, but not at the
-            // start of another table, since a row can look like a delimiter
-            // row. A line with only a `|` ends the table like a blank line.
-            bool continues = !lexer->eof(lexer);
-            if (continues && valid_symbols[PIPE_TABLE_LINE_ENDING] &&
-                s->indentation > 3) {
-                // an indented code block
-                continues = false;
-            } else if (continues && valid_symbols[PIPE_TABLE_LINE_ENDING] &&
-                       lexer->lookahead == '|') {
-                continues = !parse_lone_pipe(s, lexer);
-            } else if (continues) {
-                bool interrupt_symbols[NUM_TOKEN_TYPES];
-                memcpy(interrupt_symbols, paragraph_interrupt_symbols,
-                       sizeof(interrupt_symbols));
-                if (valid_symbols[PIPE_TABLE_LINE_ENDING]) {
-                    interrupt_symbols[PIPE_TABLE_START] = false;
-                }
-                continues = !scan(s, lexer, interrupt_symbols);
-            }
-            if (continues) {
-                s->matched = matched_temp;
-                // If the last line break ended a paragraph and no new block
-                // opened, the last line break should have been a soft line
-                // break Reset the counter for matched blocks
-                s->matched = 0;
-                s->indentation = 0;
-                s->column = 0;
-                // If there is at least one open block, we should be in the
-                // matching state. Also set the matching flag if a
-                // `$._soft_line_break_marker` can be emitted so it does get
-                // emitted.
-                if (one_will_be_matched) {
-                    s->state |= STATE_MATCHING;
-                } else {
-                    s->state &= (~STATE_MATCHING);
-                }
-                if (valid_symbols[PIPE_TABLE_LINE_ENDING]) {
-                    if (all_will_be_matched) {
-                        lexer->result_symbol = PIPE_TABLE_LINE_ENDING;
-                        return true;
-                    }
-                } else {
-                    lexer->result_symbol = SOFT_LINE_ENDING;
-                    // reset some state variables
-                    s->state |= STATE_WAS_SOFT_LINE_BREAK;
-                    return true;
-                }
-            } else {
-                s->matched = matched_temp;
-            }
-            s->indentation = 0;
-            s->column = 0;
-        }
-        if (valid_symbols[LINE_ENDING]) {
-            // If the last line break ended a paragraph and no new block opened,
-            // the last line break should have been a soft line break Reset the
-            // counter for matched blocks
-            s->matched = 0;
-            // If there is at least one open block, we should be in the matching
-            // state. Also set the matching flag if a
-            // `$._soft_line_break_marker` can be emitted so it does get
-            // emitted.
-            if (s->open_blocks.size > 0) {
-                s->state |= STATE_MATCHING;
-            } else {
-                s->state &= (~STATE_MATCHING);
-            }
-            // reset some state variables
-            s->state &= (~STATE_WAS_SOFT_LINE_BREAK);
-            lexer->result_symbol = LINE_ENDING;
-            return true;
-        }
-    }
-    return false;
+    return scan_line_ending(s, lexer, valid_symbols);
 }
 
 void *tree_sitter_markdown_external_scanner_create(void) {
-    Scanner *s = (Scanner *)malloc(sizeof(Scanner));
-    s->open_blocks.items = (Block *)calloc(1, sizeof(Block));
-#if defined(__STDC_VERSION__) && (__STDC_VERSION__ >= 201112L)
-    _Static_assert(ATX_H6_MARKER == ATX_H1_MARKER + 5, "");
-#else
-    assert(ATX_H6_MARKER == ATX_H1_MARKER + 5);
-#endif
-    deserialize(s, NULL, 0);
-
-    return s;
+    return calloc(1, sizeof(Scanner));
 }
 
 bool tree_sitter_markdown_external_scanner_scan(void *payload, TSLexer *lexer,
                                                 const bool *valid_symbols) {
-    Scanner *scanner = (Scanner *)payload;
-    scanner->simulate = false;
-    return scan(scanner, lexer, valid_symbols);
+    Scanner *s = (Scanner *)payload;
+    s->simulate = false;
+    return scan(s, lexer, valid_symbols);
 }
 
 unsigned tree_sitter_markdown_external_scanner_serialize(void *payload,
                                                          char *buffer) {
-    Scanner *scanner = (Scanner *)payload;
-    return serialize(scanner, buffer);
+    Scanner *s = (Scanner *)payload;
+    unsigned length = offsetof(Scanner, open_blocks) + s->open_block_count;
+    memcpy(buffer, s, length);
+    return length;
 }
 
 void tree_sitter_markdown_external_scanner_deserialize(void *payload,
                                                        const char *buffer,
                                                        unsigned length) {
-    Scanner *scanner = (Scanner *)payload;
-    deserialize(scanner, buffer, length);
+    Scanner *s = (Scanner *)payload;
+    memset(s, 0, offsetof(Scanner, open_blocks));
+    if (length > 0) {
+        memcpy(s, buffer, length);
+    }
 }
 
 void tree_sitter_markdown_external_scanner_destroy(void *payload) {
-    Scanner *scanner = (Scanner *)payload;
-    free(scanner->open_blocks.items);
-    free(scanner);
+    free(payload);
 }
