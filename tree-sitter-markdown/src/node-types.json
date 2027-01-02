@@ -400,8 +400,12 @@
     "fields": {},
     "children": {
       "multiple": true,
-      "required": false,
+      "required": true,
       "types": [
+        {
+          "type": "block_continuation",
+          "named": true
+        },
         {
           "type": "list_item",
           "named": true

@@ -355,11 +355,11 @@ export default grammar({
             $._list_dot,
             $._list_parenthesis
         )),
-        _list_plus: $ => prec.right(repeat1(alias($._list_item_plus, $.list_item))),
-        _list_minus: $ => prec.right(repeat1(alias($._list_item_minus, $.list_item))),
-        _list_star: $ => prec.right(repeat1(alias($._list_item_star, $.list_item))),
-        _list_dot: $ => prec.right(repeat1(alias($._list_item_dot, $.list_item))),
-        _list_parenthesis: $ => prec.right(repeat1(alias($._list_item_parenthesis, $.list_item))),
+        _list_plus: $ => list($, $._list_item_plus),
+        _list_minus: $ => list($, $._list_item_minus),
+        _list_star: $ => list($, $._list_item_star),
+        _list_dot: $ => list($, $._list_item_dot),
+        _list_parenthesis: $ => list($, $._list_item_parenthesis),
         // Some list items can not interrupt a paragraph and are marked as such by the external
         // scanner.
         list_marker_plus: $ => choice($._list_marker_plus, $._list_marker_plus_dont_interrupt),
@@ -655,4 +655,13 @@ function build_html_block($, open, close, interrupt_paragraph, line = $._line) {
         $._block_close,
         optional($.block_continuation),
     );
+}
+
+// An empty list item ends at the second blank line, so there can be more blank lines before the
+// next item.
+function list($, item) {
+    return prec.right(seq(
+        alias(item, $.list_item),
+        repeat(choice(alias(item, $.list_item), $._blank_line)),
+    ));
 }

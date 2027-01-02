@@ -926,3 +926,57 @@ Paragraphs that start with a bracket and an escape or character reference
           (block_continuation))))
     (paragraph
       (inline))))
+
+================================================================================
+Blank lines after an empty list item
+================================================================================
+-
+
+
+- a
+
+1.
+
+
+
+2. b
+
+> *
+>
+>
+> * c
+
+--------------------------------------------------------------------------------
+
+(document
+  (section
+    (list
+      (list_item
+        (list_marker_minus)
+        (block_continuation))
+      (list_item
+        (list_marker_minus)
+        (paragraph
+          (inline)
+          (block_continuation))))
+    (list
+      (list_item
+        (list_marker_dot)
+        (block_continuation))
+      (list_item
+        (list_marker_dot)
+        (paragraph
+          (inline)
+          (block_continuation))))
+    (block_quote
+      (block_quote_marker)
+      (list
+        (list_item
+          (list_marker_star)
+          (block_continuation)
+          (block_continuation))
+        (block_continuation)
+        (list_item
+          (list_marker_star)
+          (paragraph
+            (inline)))))))
