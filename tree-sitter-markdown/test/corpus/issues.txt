@@ -539,3 +539,42 @@ Tab after nested list markers
           (list_item
             (list_marker_star)
             (indented_code_block)))))))
+
+================================================================================
+Invalid tags do not start an HTML block
+================================================================================
+<a/b>
+
+</a/>
+
+<div/a>
+
+<é>
+
+--------------------------------------------------------------------------------
+
+(document
+  (section
+    (paragraph
+      (inline))
+    (paragraph
+      (inline))
+    (paragraph
+      (inline))
+    (paragraph
+      (inline))))
+
+================================================================================
+Valid tags with a slash start an HTML block
+================================================================================
+<a/>
+
+</div/>
+
+--------------------------------------------------------------------------------
+
+(document
+  (section
+    (html_block
+      (block_continuation))
+    (html_block)))
