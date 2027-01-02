@@ -105,7 +105,7 @@ export default grammar(add_inline_rules({
     extras: $ => [],
 
     rules: {
-        inline: $ => seq(optional($._last_token_whitespace), $._inline),
+        inline: $ => optional(seq(optional($._last_token_whitespace), $._inline)),
 
         ...common.rules,
 
