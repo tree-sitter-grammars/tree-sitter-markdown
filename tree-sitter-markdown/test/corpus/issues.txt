@@ -242,3 +242,53 @@ foo```
       (fenced_code_block_delimiter)
       (block_continuation)
       (code_fence_content))))
+
+================================================================================
+Blocks indented by more than 3 spaces do not interrupt a paragraph
+================================================================================
+foo
+    > bar
+    * bar
+    ```
+    ___
+    ===
+    <div>
+
+--------------------------------------------------------------------------------
+
+(document
+  (section
+    (paragraph
+      (inline))))
+
+================================================================================
+Block quote markers indented by more than 3 spaces do not continue a block quote
+================================================================================
+> ```
+    > a
+
+--------------------------------------------------------------------------------
+
+(document
+  (section
+    (block_quote
+      (block_quote_marker)
+      (fenced_code_block
+        (fenced_code_block_delimiter)))
+    (indented_code_block)))
+
+================================================================================
+The end of an HTML block can be indented by more than 3 spaces
+================================================================================
+<script>
+      </script>
+b
+
+--------------------------------------------------------------------------------
+
+(document
+  (section
+    (html_block
+      (block_continuation))
+    (paragraph
+      (inline))))
