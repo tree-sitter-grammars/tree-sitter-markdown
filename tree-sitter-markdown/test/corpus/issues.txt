@@ -980,3 +980,24 @@ Blank lines after an empty list item
           (list_marker_star)
           (paragraph
             (inline)))))))
+
+================================================================================
+Task list markers inside brackets are not a link label
+================================================================================
+[[x]]: a
+
+[a [ ]]: b
+
+[x]: c
+
+--------------------------------------------------------------------------------
+
+(document
+  (section
+    (paragraph
+      (inline))
+    (paragraph
+      (inline))
+    (link_reference_definition
+      (link_label)
+      (link_destination))))
