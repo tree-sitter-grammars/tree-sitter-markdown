@@ -501,31 +501,6 @@
     }
   },
   {
-    "type": "list_marker_dot",
-    "named": true,
-    "fields": {}
-  },
-  {
-    "type": "list_marker_minus",
-    "named": true,
-    "fields": {}
-  },
-  {
-    "type": "list_marker_parenthesis",
-    "named": true,
-    "fields": {}
-  },
-  {
-    "type": "list_marker_plus",
-    "named": true,
-    "fields": {}
-  },
-  {
-    "type": "list_marker_star",
-    "named": true,
-    "fields": {}
-  },
-  {
     "type": "numeric_character_reference",
     "named": true,
     "fields": {}
@@ -913,6 +888,26 @@
   },
   {
     "type": "fenced_code_block_delimiter",
+    "named": true
+  },
+  {
+    "type": "list_marker_dot",
+    "named": true
+  },
+  {
+    "type": "list_marker_minus",
+    "named": true
+  },
+  {
+    "type": "list_marker_parenthesis",
+    "named": true
+  },
+  {
+    "type": "list_marker_plus",
+    "named": true
+  },
+  {
+    "type": "list_marker_star",
     "named": true
   },
   {

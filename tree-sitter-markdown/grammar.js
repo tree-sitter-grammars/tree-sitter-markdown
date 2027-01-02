@@ -322,13 +322,6 @@ export default grammar({
         _list_star: $ => list($, $._list_item_star),
         _list_dot: $ => list($, $._list_item_dot),
         _list_parenthesis: $ => list($, $._list_item_parenthesis),
-        // Some list items can not interrupt a paragraph and are marked as such by the external
-        // scanner.
-        list_marker_plus: $ => choice($._list_marker_plus, $._list_marker_plus_dont_interrupt),
-        list_marker_minus: $ => choice($._list_marker_minus, $._list_marker_minus_dont_interrupt),
-        list_marker_star: $ => choice($._list_marker_star, $._list_marker_star_dont_interrupt),
-        list_marker_dot: $ => choice($._list_marker_dot, $._list_marker_dot_dont_interrupt),
-        list_marker_parenthesis: $ => choice($._list_marker_parenthesis, $._list_marker_parenthesis_dont_interrupt),
         _list_item_plus: $ => seq(
             $.list_marker_plus,
             optional($.block_continuation),
@@ -537,16 +530,11 @@ export default grammar({
         $.setext_h1_underline, // setext headings do not need a `$._block_close`
         $.setext_h2_underline,
         $._thematic_break, // thematic breaks do not need a `$._block_close`
-        $._list_marker_minus,
-        $._list_marker_plus,
-        $._list_marker_star,
-        $._list_marker_parenthesis,
-        $._list_marker_dot,
-        $._list_marker_minus_dont_interrupt, // list items that do not interrupt an ongoing paragraph
-        $._list_marker_plus_dont_interrupt,
-        $._list_marker_star_dont_interrupt,
-        $._list_marker_parenthesis_dont_interrupt,
-        $._list_marker_dot_dont_interrupt,
+        $.list_marker_minus,
+        $.list_marker_plus,
+        $.list_marker_star,
+        $.list_marker_parenthesis,
+        $.list_marker_dot,
         $._fenced_code_block_start_backtick,
         $._fenced_code_block_start_tilde,
         $._blank_line_start, // Does not contain the newline characters. Blank lines do not need a `$._block_close`
