@@ -631,7 +631,8 @@ function build_html_block($, open, close, interrupt_paragraph, line = $._line) {
         repeat(choice(
             line,
             $._newline,
-            seq(close, $._close_block),
+            // The next line can still be part of the parent blocks
+            seq(close, $._close_block, optional($.block_continuation)),
         )),
         $._block_close,
         optional($.block_continuation),

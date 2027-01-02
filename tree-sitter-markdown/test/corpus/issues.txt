@@ -442,3 +442,56 @@ c
       (block_continuation))
     (paragraph
       (inline))))
+
+================================================================================
+HTML block in a list item, followed by blank lines or other blocks
+================================================================================
+- <div>
+
+  a
+
+  <div>
+
+
+b
+
+--------------------------------------------------------------------------------
+
+(document
+  (section
+    (list
+      (list_item
+        (list_marker_minus)
+        (html_block
+          (block_continuation)
+          (block_continuation))
+        (paragraph
+          (inline)
+          (block_continuation))
+        (block_continuation)
+        (html_block
+          (block_continuation)
+          (block_continuation))))
+    (paragraph
+      (inline))))
+
+================================================================================
+HTML block in a block quote, followed by a heading
+================================================================================
+> <div>
+>
+> # a
+
+--------------------------------------------------------------------------------
+
+(document
+  (section
+    (block_quote
+      (block_quote_marker)
+      (html_block
+        (block_continuation)
+        (block_continuation))
+      (section
+        (atx_heading
+          (atx_h1_marker)
+          (inline))))))
