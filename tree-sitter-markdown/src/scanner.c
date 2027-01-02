@@ -1265,9 +1265,18 @@ static bool parse_html_block(Scanner *s, TSLexer *lexer,
     return false;
 }
 
-// If `lone_pipe` is not NULL, it is set to true when the line holds a single
-// `|` and only spaces or tabs. GFM does not read such a line as a table row.
-static bool parse_pipe_table(Scanner *s, TSLexer *lexer, bool *lone_pipe) {
+// Whether the rest of the line is a single `|`, which GFM does not read as a
+// table row.
+static bool parse_lone_pipe(Scanner *s, TSLexer *lexer) {
+    advance(s, lexer);
+    while (lexer->lookahead == ' ' || lexer->lookahead == '\t') {
+        advance(s, lexer);
+    }
+    return lexer->lookahead == '\n' || lexer->lookahead == '\r' ||
+           lexer->eof(lexer);
+}
+
+static bool parse_pipe_table(Scanner *s, TSLexer *lexer) {
 
     // PIPE_TABLE_START is zero width
     mark_end(s, lexer);
@@ -1278,7 +1287,6 @@ static bool parse_pipe_table(Scanner *s, TSLexer *lexer, bool *lone_pipe) {
     bool starting_pipe = false;
     bool ending_pipe = false;
     bool empty = true;
-    bool blank = true;
     if (lexer->lookahead == '|') {
         starting_pipe = true;
         advance(s, lexer);
@@ -1292,7 +1300,6 @@ static bool parse_pipe_table(Scanner *s, TSLexer *lexer, bool *lone_pipe) {
         } else {
             if (lexer->lookahead != ' ' && lexer->lookahead != '\t') {
                 ending_pipe = false;
-                blank = false;
             }
             if (lexer->lookahead == '\\') {
                 advance(s, lexer);
@@ -1303,9 +1310,6 @@ static bool parse_pipe_table(Scanner *s, TSLexer *lexer, bool *lone_pipe) {
                 advance(s, lexer);
             }
         }
-    }
-    if (lone_pipe != NULL) {
-        *lone_pipe = starting_pipe && cell_count == 0 && blank;
     }
     if (empty && cell_count == 0 && !(starting_pipe && ending_pipe)) {
         return false;
@@ -1534,7 +1538,7 @@ static bool scan(Scanner *s, TSLexer *lexer, const bool *valid_symbols) {
         }
         if (lexer->lookahead != '\r' && lexer->lookahead != '\n' &&
             valid_symbols[PIPE_TABLE_START]) {
-            return parse_pipe_table(s, lexer, NULL);
+            return parse_pipe_table(s, lexer);
         }
     } else { // we are in the state of trying to match all currently open blocks
         bool partial_success = false;
@@ -1611,18 +1615,21 @@ static bool scan(Scanner *s, TSLexer *lexer, const bool *valid_symbols) {
                 }
             }
             bool all_will_be_matched = s->matched == s->open_blocks.size;
-            // Of the blocks that can interrupt a paragraph, only a table
-            // starts with `|`. So after a table row, a line that starts with
-            // `|` goes directly to `parse_pipe_table`, as `scan` would send
-            // it. A line with only a `|` ends the table like a blank line.
+            // A table ends at the same blocks as a paragraph, but not at the
+            // start of another table, since a row can look like a delimiter
+            // row. A line with only a `|` ends the table like a blank line.
             bool continues = !lexer->eof(lexer);
             if (continues && valid_symbols[PIPE_TABLE_LINE_ENDING] &&
-                !(s->state & STATE_MATCHING) && lexer->lookahead == '|') {
-                bool lone_pipe = false;
-                continues = !parse_pipe_table(s, lexer, &lone_pipe) &&
-                            !lone_pipe;
+                lexer->lookahead == '|') {
+                continues = !parse_lone_pipe(s, lexer);
             } else if (continues) {
-                continues = !scan(s, lexer, paragraph_interrupt_symbols);
+                bool interrupt_symbols[NUM_TOKEN_TYPES];
+                memcpy(interrupt_symbols, paragraph_interrupt_symbols,
+                       sizeof(interrupt_symbols));
+                if (valid_symbols[PIPE_TABLE_LINE_ENDING]) {
+                    interrupt_symbols[PIPE_TABLE_START] = false;
+                }
+                continues = !scan(s, lexer, interrupt_symbols);
             }
             if (continues) {
                 s->matched = matched_temp;
