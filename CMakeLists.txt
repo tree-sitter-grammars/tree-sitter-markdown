@@ -23,7 +23,7 @@ include(GNUInstallDirs)
 macro(add_parser name)
     add_custom_command(OUTPUT "${CMAKE_CURRENT_SOURCE_DIR}/src/parser.c"
                        DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/grammar.js"
-                       COMMAND "${CMAKE_COMMAND}" -E env ALL_EXTENSIONS=$<BOOL:${ALL_EXTENSIONS}>
+                       COMMAND "${CMAKE_COMMAND}" -E env "ALL_EXTENSIONS=$<$<BOOL:${ALL_EXTENSIONS}>:1>"
                                 -- "${TREE_SITTER_CLI}" generate --abi=${TREE_SITTER_ABI_VERSION}
                        BYPRODUCTS "${CMAKE_CURRENT_SOURCE_DIR}/src/grammar.json"
                                   "${CMAKE_CURRENT_SOURCE_DIR}/src/node-types.json"

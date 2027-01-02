@@ -1120,3 +1120,86 @@ a
       (fenced_code_block_delimiter))
     (paragraph
       (inline))))
+
+================================================================================
+Table headers can look like blocks that cannot interrupt a paragraph
+================================================================================
+a
+    x | y
+--|--
+
+a
+2. x
+-|
+
+a
+<b>
+-|
+
+--------------------------------------------------------------------------------
+
+(document
+  (section
+    (paragraph
+      (inline))
+    (pipe_table
+      (pipe_table_header
+        (pipe_table_cell)
+        (pipe_table_cell))
+      (pipe_table_delimiter_row
+        (pipe_table_delimiter_cell)
+        (pipe_table_delimiter_cell)))
+    (paragraph
+      (inline))
+    (pipe_table
+      (pipe_table_header
+        (pipe_table_cell))
+      (pipe_table_delimiter_row
+        (pipe_table_delimiter_cell)))
+    (paragraph
+      (inline))
+    (pipe_table
+      (pipe_table_header
+        (pipe_table_cell))
+      (pipe_table_delimiter_row
+        (pipe_table_delimiter_cell)))))
+
+================================================================================
+Table headers can be lazy continuation lines
+================================================================================
+> a
+x
+> -|
+
+- > a
+    x
+  > -|
+
+--------------------------------------------------------------------------------
+
+(document
+  (section
+    (block_quote
+      (block_quote_marker)
+      (paragraph
+        (inline))
+      (pipe_table
+        (pipe_table_header
+          (pipe_table_cell))
+        (block_continuation)
+        (pipe_table_delimiter_row
+          (pipe_table_delimiter_cell))))
+    (list
+      (list_item
+        (list_marker_minus)
+        (block_quote
+          (block_quote_marker)
+          (paragraph
+            (inline)
+            (block_continuation))
+          (pipe_table
+            (pipe_table_header
+              (pipe_table_cell))
+            (block_continuation)
+            (pipe_table_delimiter_row
+              (pipe_table_delimiter_cell))))))))
