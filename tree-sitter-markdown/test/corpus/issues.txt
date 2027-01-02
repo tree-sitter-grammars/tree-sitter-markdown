@@ -810,3 +810,87 @@ a | b
           (block_continuation))))
     (paragraph
       (inline))))
+
+================================================================================
+Blocks that cannot interrupt a paragraph after a definition
+================================================================================
+[a]: b
+2. c
+
+[a]: b
+*
+
+[a]: b
+<b>
+
+[a]: b
+    c
+
+[a]: b
+    <div>
+
+--------------------------------------------------------------------------------
+
+(document
+  (section
+    (link_reference_definition
+      (link_label)
+      (link_destination))
+    (paragraph
+      (inline))
+    (link_reference_definition
+      (link_label)
+      (link_destination))
+    (paragraph
+      (inline))
+    (link_reference_definition
+      (link_label)
+      (link_destination))
+    (paragraph
+      (inline))
+    (link_reference_definition
+      (link_label)
+      (link_destination))
+    (paragraph
+      (inline))
+    (link_reference_definition
+      (link_label)
+      (link_destination))
+    (paragraph
+      (inline))))
+
+================================================================================
+Blocks that can interrupt a paragraph after a definition
+================================================================================
+[a]: b
+- c
+
+[a]: b
+<div>
+
+[a]: b
+
+    c
+
+--------------------------------------------------------------------------------
+
+(document
+  (section
+    (link_reference_definition
+      (link_label)
+      (link_destination))
+    (list
+      (list_item
+        (list_marker_minus)
+        (paragraph
+          (inline)
+          (block_continuation))))
+    (link_reference_definition
+      (link_label)
+      (link_destination))
+    (html_block
+      (block_continuation))
+    (link_reference_definition
+      (link_label)
+      (link_destination))
+    (indented_code_block)))

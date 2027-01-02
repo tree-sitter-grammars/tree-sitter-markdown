@@ -1446,6 +1446,7 @@ static bool parse_pipe_table(Scanner *s, TSLexer *lexer, bool starting_pipe) {
 static bool scan(Scanner *s, TSLexer *lexer, const bool *valid_symbols) {
     // Once `MAX_OPEN_BLOCKS` blocks are open, block markers are parsed as text
     bool limited_valid_symbols[NUM_TOKEN_TYPES];
+    bool no_interrupt_symbols[NUM_TOKEN_TYPES];
     if (s->open_blocks.size >= MAX_OPEN_BLOCKS) {
         for (int i = 0; i < NUM_TOKEN_TYPES; i++) {
             limited_valid_symbols[i] = valid_symbols[i] && !opens_block((TokenType)i);
@@ -1503,6 +1504,19 @@ static bool scan(Scanner *s, TSLexer *lexer, const bool *valid_symbols) {
             } else {
                 break;
             }
+        }
+        // A link reference definition ends at a soft line break if the next line
+        // cannot interrupt a paragraph. So do not start these blocks here.
+        if (s->state & STATE_WAS_SOFT_LINE_BREAK && !s->simulate) {
+            memcpy(no_interrupt_symbols, valid_symbols,
+                   sizeof(no_interrupt_symbols));
+            no_interrupt_symbols[INDENTED_CHUNK_START] = false;
+            no_interrupt_symbols[HTML_BLOCK_7_START] = false;
+            for (int i = LIST_MARKER_MINUS_DONT_INTERRUPT;
+                 i <= LIST_MARKER_DOT_DONT_INTERRUPT; i++) {
+                no_interrupt_symbols[i] = false;
+            }
+            valid_symbols = no_interrupt_symbols;
         }
         // We are not matching. This is where the parsing logic for most
         // "normal" token is. Most importantly parsing logic for the start of

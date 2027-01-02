@@ -223,7 +223,7 @@ export default grammar({
         // See the spec for the different kinds of html blocks.
         //
         // https://github.github.com/gfm/#html-blocks
-        html_block: $ => prec(1, seq(optional($._whitespace), choice(
+        html_block: $ => prec(1, choice(
             $._html_block_1,
             $._html_block_2,
             $._html_block_3,
@@ -231,7 +231,7 @@ export default grammar({
             $._html_block_5,
             $._html_block_6,
             $._html_block_7,
-        ))),
+        )),
         _html_block_1: $ => build_html_block($,
             // new RegExp(
             //     '[ \t]*<' + regex_case_insensitive_list(HTML_TAG_NAMES_RULE_1) + '([\\r\\n]|[ \\t>][^<\\r\\n]*(\\n|\\r\\n?)?)'
