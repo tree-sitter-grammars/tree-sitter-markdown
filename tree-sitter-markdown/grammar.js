@@ -31,6 +31,10 @@ export default grammar({
         ...(common.EXTENSION_TASK_LIST ? {
             link_label: $ => choice(common.rules.link_label($), CHECKED_TASK_MARKER),
         } : {}),
+        entity_reference: $ => $._entity_reference,
+        _entity_reference: $ => common.rules.entity_reference($),
+        numeric_character_reference: $ => $._numeric_character_reference,
+        _numeric_character_reference: $ => common.rules.numeric_character_reference($),
         _last_token_punctuation: $ => choice(), // needed for compatability with common rules
 
         // BLOCK STRUCTURE
@@ -306,7 +310,16 @@ export default grammar({
         // related to paragraphs ending does not grow.
         //
         // https://github.github.com/gfm/#paragraphs
-        paragraph: $ => seq(alias(repeat1(choice($._line, $._soft_line_break)), $.inline), choice($._newline, $._eof)),
+        paragraph: $ => seq(alias(repeat1(choice($._paragraph_line, $._soft_line_break)), $.inline), choice($._newline, $._eof)),
+        // A paragraph can start like a link label, so it has to accept the same tokens
+        _paragraph_line: $ => prec.right(repeat1(choice(
+            $._word,
+            $._whitespace,
+            common.punctuation_without($, []),
+            $._backslash_escape,
+            $._entity_reference,
+            $._numeric_character_reference,
+        ))),
 
         // A blank line including the following newline.
         //
@@ -620,9 +633,9 @@ export default grammar({
     ],
     conflicts: $ => [
         [$.link_reference_definition],
-        [$.link_label, $._line],
+        [$.link_label, $._paragraph_line],
         ...(common.EXTENSION_TASK_LIST ? [[$.link_label, $._word]] : []),
-        [$.link_reference_definition, $._line],
+        [$.link_reference_definition, $._paragraph_line],
     ],
     extras: $ => [],
 });
