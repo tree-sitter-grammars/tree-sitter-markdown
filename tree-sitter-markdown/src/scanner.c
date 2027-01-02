@@ -375,6 +375,13 @@ static size_t advance(Scanner *s, TSLexer *lexer) {
     return size;
 }
 
+// Whether the lexer is at a line ending or at the end of the input, which may
+// end the last line instead.
+static bool at_line_end(TSLexer *lexer) {
+    return lexer->lookahead == '\n' || lexer->lookahead == '\r' ||
+           lexer->eof(lexer);
+}
+
 // Try to match the given block, i.e. consume all tokens that belong to the
 // block. These are
 // 1. indentation for list items and indented code blocks
@@ -560,7 +567,7 @@ static bool parse_star(Scanner *s, TSLexer *lexer, const bool *valid_symbols) {
             break;
         }
     }
-    bool line_end = lexer->lookahead == '\n' || lexer->lookahead == '\r';
+    bool line_end = at_line_end(lexer);
     bool dont_interrupt = false;
     if (star_count == 1 && line_end) {
         extra_indentation = 1;
@@ -633,7 +640,7 @@ static bool parse_thematic_break_underscore(Scanner *s, TSLexer *lexer,
             break;
         }
     }
-    bool line_end = lexer->lookahead == '\n' || lexer->lookahead == '\r';
+    bool line_end = at_line_end(lexer);
     if (underscore_count >= 3 && line_end && valid_symbols[THEMATIC_BREAK]) {
         lexer->result_symbol = THEMATIC_BREAK;
         mark_end(s, lexer);
@@ -670,7 +677,7 @@ static bool parse_atx_heading(Scanner *s, TSLexer *lexer,
         }
         if (level <= 6 &&
             (lexer->lookahead == ' ' || lexer->lookahead == '\t' ||
-             lexer->lookahead == '\n' || lexer->lookahead == '\r')) {
+             at_line_end(lexer))) {
             lexer->result_symbol = ATX_H1_MARKER + (level - 1);
             s->indentation = 0;
             mark_end(s, lexer);
@@ -691,7 +698,7 @@ static bool parse_setext_underline(Scanner *s, TSLexer *lexer,
         while (lexer->lookahead == ' ' || lexer->lookahead == '\t') {
             advance(s, lexer);
         }
-        if (lexer->lookahead == '\n' || lexer->lookahead == '\r') {
+        if (at_line_end(lexer)) {
             lexer->result_symbol = SETEXT_H1_UNDERLINE;
             mark_end(s, lexer);
             return true;
@@ -741,14 +748,14 @@ static bool parse_plus(Scanner *s, TSLexer *lexer, const bool *valid_symbols) {
                            lexer->lookahead == '\t') {
                         advance(s, lexer);
                     }
-                    if (lexer->lookahead == '\r' || lexer->lookahead == '\n') {
+                    if (at_line_end(lexer)) {
                         // if so also consume newline
                         if (lexer->lookahead == '\r') {
                             advance(s, lexer);
                             if (lexer->lookahead == '\n') {
                                 advance(s, lexer);
                             }
-                        } else {
+                        } else if (lexer->lookahead == '\n') {
                             advance(s, lexer);
                         }
                         mark_end(s, lexer);
@@ -772,7 +779,7 @@ static bool parse_plus(Scanner *s, TSLexer *lexer, const bool *valid_symbols) {
                 extra_indentation += advance(s, lexer);
             }
             bool dont_interrupt = false;
-            if (lexer->lookahead == '\r' || lexer->lookahead == '\n') {
+            if (at_line_end(lexer)) {
                 extra_indentation = 1;
                 dont_interrupt = true;
             }
@@ -835,8 +842,7 @@ static bool parse_ordered_list_marker(Scanner *s, TSLexer *lexer,
                 while (lexer->lookahead == ' ' || lexer->lookahead == '\t') {
                     extra_indentation += advance(s, lexer);
                 }
-                bool line_end =
-                    lexer->lookahead == '\n' || lexer->lookahead == '\r';
+                bool line_end = at_line_end(lexer);
                 if (line_end) {
                     extra_indentation = 1;
                     dont_interrupt = true;
@@ -899,7 +905,7 @@ static bool parse_minus(Scanner *s, TSLexer *lexer, const bool *valid_symbols) {
                 break;
             }
         }
-        bool line_end = lexer->lookahead == '\n' || lexer->lookahead == '\r';
+        bool line_end = at_line_end(lexer);
         bool dont_interrupt = false;
         if (minus_count == 1 && line_end) {
             extra_indentation = 1;
@@ -974,14 +980,14 @@ static bool parse_minus(Scanner *s, TSLexer *lexer, const bool *valid_symbols) {
                            lexer->lookahead == '\t') {
                         advance(s, lexer);
                     }
-                    if (lexer->lookahead == '\r' || lexer->lookahead == '\n') {
+                    if (at_line_end(lexer)) {
                         // if so also consume newline
                         if (lexer->lookahead == '\r') {
                             advance(s, lexer);
                             if (lexer->lookahead == '\n') {
                                 advance(s, lexer);
                             }
-                        } else {
+                        } else if (lexer->lookahead == '\n') {
                             advance(s, lexer);
                         }
                         mark_end(s, lexer);
@@ -1112,8 +1118,7 @@ static bool parse_html_block(Scanner *s, TSLexer *lexer,
         name[name_length] = 0;
         bool next_symbol_valid =
             lexer->lookahead == ' ' || lexer->lookahead == '\t' ||
-            lexer->lookahead == '\n' || lexer->lookahead == '\r' ||
-            lexer->lookahead == '>';
+            lexer->lookahead == '>' || at_line_end(lexer);
         if (next_symbol_valid) {
             // try block 1 names
             for (size_t i = 0; i < NUM_HTML_TAG_NAMES_RULE_1; i++) {
@@ -1256,7 +1261,7 @@ static bool parse_html_block(Scanner *s, TSLexer *lexer,
     while (lexer->lookahead == ' ' || lexer->lookahead == '\t') {
         advance(s, lexer);
     }
-    if (lexer->lookahead == '\r' || lexer->lookahead == '\n') {
+    if (at_line_end(lexer)) {
         lexer->result_symbol = HTML_BLOCK_7_START;
         if (!s->simulate)
             push_block(s, ANONYMOUS);
@@ -1386,7 +1391,7 @@ static bool parse_pipe_table(Scanner *s, TSLexer *lexer,
             advance(s, lexer);
             continue;
         }
-        if (lexer->lookahead != '\r' && lexer->lookahead != '\n') {
+        if (!at_line_end(lexer)) {
             return false;
         } else {
             break;
@@ -1461,12 +1466,23 @@ static bool scan(Scanner *s, TSLexer *lexer, const bool *valid_symbols) {
         // new blocks.
         if (valid_symbols[INDENTED_CHUNK_START] &&
             !valid_symbols[NO_INDENTED_CHUNK]) {
-            if (s->indentation >= 4 && lexer->lookahead != '\n' &&
-                lexer->lookahead != '\r') {
+            if (s->indentation >= 4 && !at_line_end(lexer)) {
                 lexer->result_symbol = INDENTED_CHUNK_START;
                 if (!s->simulate)
                     push_block(s, INDENTED_CODE_BLOCK);
                 s->indentation -= 4;
+                return true;
+            }
+        }
+        // Only whitespace was left. It becomes part of the token, like the
+        // whitespace before a line ending.
+        if (lexer->eof(lexer)) {
+            if (valid_symbols[TOKEN_EOF]) {
+                lexer->result_symbol = TOKEN_EOF;
+                return true;
+            }
+            if (valid_symbols[BLANK_LINE_START]) {
+                lexer->result_symbol = BLANK_LINE_START;
                 return true;
             }
         }
