@@ -1,8 +1,6 @@
 #include "tree_sitter/parser.h"
 #include <assert.h>
 #include <string.h>
-#include <wchar.h>
-#include <wctype.h>
 
 // For explanation of the tokens see grammar.js
 typedef enum {
@@ -104,6 +102,11 @@ static bool is_ascii_digit(int32_t chr) {
 // Determines if a character is an ASCII letter.
 static bool is_ascii_letter(int32_t chr) {
     return (chr >= 'a' && chr <= 'z') || (chr >= 'A' && chr <= 'Z');
+}
+
+// Determines if a character is an ASCII letter or digit.
+static bool is_ascii_alphanumeric(int32_t chr) {
+    return is_ascii_letter(chr) || is_ascii_digit(chr);
 }
 
 // Returns the indentation level which lines of a list item should have at
@@ -1121,10 +1124,10 @@ static bool parse_html_block(Scanner *s, TSLexer *lexer,
     }
     char name[11];
     size_t name_length = 0;
-    while (iswalpha((wint_t)lexer->lookahead) ||
+    while (is_ascii_letter(lexer->lookahead) ||
            (name_length > 0 && is_ascii_digit(lexer->lookahead))) {
         if (name_length < 10) {
-            name[name_length++] = (char)towlower((wint_t)lexer->lookahead);
+            name[name_length++] = (char)(lexer->lookahead | 0x20);
         } else {
             name_length = 12;
         }
@@ -1162,6 +1165,8 @@ static bool parse_html_block(Scanner *s, TSLexer *lexer,
             if (lexer->lookahead == '>') {
                 advance(s, lexer);
                 tag_closed = true;
+            } else {
+                return false;
             }
         }
         if (next_symbol_valid || tag_closed) {
@@ -1178,13 +1183,15 @@ static bool parse_html_block(Scanner *s, TSLexer *lexer,
         }
     }
 
-    if (!valid_symbols[HTML_BLOCK_7_START]) {
+    // A closing tag has no `/` at the end
+    if (!valid_symbols[HTML_BLOCK_7_START] || (starting_slash && tag_closed)) {
         return false;
     }
 
     if (!tag_closed) {
         // tag name (continued)
-        while (iswalnum((wint_t)lexer->lookahead) || lexer->lookahead == '-') {
+        while (is_ascii_alphanumeric(lexer->lookahead) ||
+               lexer->lookahead == '-') {
             advance(s, lexer);
         }
         if (!starting_slash) {
@@ -1207,13 +1214,13 @@ static bool parse_html_block(Scanner *s, TSLexer *lexer,
                 if (!had_whitespace) {
                     return false;
                 }
-                if (!iswalpha((wint_t)lexer->lookahead) &&
+                if (!is_ascii_letter(lexer->lookahead) &&
                     lexer->lookahead != '_' && lexer->lookahead != ':') {
                     return false;
                 }
                 had_whitespace = false;
                 advance(s, lexer);
-                while (iswalnum((wint_t)lexer->lookahead) ||
+                while (is_ascii_alphanumeric(lexer->lookahead) ||
                        lexer->lookahead == '_' || lexer->lookahead == '.' ||
                        lexer->lookahead == ':' || lexer->lookahead == '-') {
                     advance(s, lexer);
