@@ -29,7 +29,7 @@ export default grammar({
         // With task lists enabled, _word can consume [x] or [X] as a single token.
         // A reference definition must be able to use that same token as its label.
         ...(common.EXTENSION_TASK_LIST ? {
-            link_label: $ => choice(common.rules.link_label($), CHECKED_TASK_MARKER),
+            link_label: $ => choice(common.rules.link_label($), seq(CHECKED_TASK_MARKER, optional($._no_text_line))),
         } : {}),
         entity_reference: $ => $._entity_reference,
         _entity_reference: $ => common.rules.entity_reference($),
@@ -141,14 +141,15 @@ export default grammar({
             optional($._atx_heading_content),
             choice($._newline, $._eof)
         )),
-        _atx_heading_content: $ => prec(1, choice(
-            $._atx_heading_close,
-            seq(
-                optional($._whitespace),
-                field('heading_content', alias($._line, $.inline)),
-                optional($._atx_heading_close)
+        _atx_heading_content: $ => prec(1, seq(
+            optional(choice($._whitespace, $._no_text_line)),
+            choice(
+                $._atx_heading_close,
+                seq(field('heading_content', alias($._atx_heading_text, $.inline)), optional($._atx_heading_close))
             )
         )),
+        // A new token starts at every `#` that could start the closing sequence
+        _atx_heading_text: $ => repeat1($._text_line),
 
         // A setext heading. The underlines are currently handled by the external scanner but maybe
         // could be parsed using normal tree-sitter rules.
@@ -170,7 +171,7 @@ export default grammar({
         //
         // https://github.github.com/gfm/#indented-code-blocks
         indented_code_block: $ => prec.right(seq($._indented_chunk, repeat(choice($._indented_chunk, $._blank_line)))),
-        _indented_chunk: $ => seq($._indented_chunk_start, repeat(choice($._line, $._newline)), $._block_close, optional($.block_continuation)),
+        _indented_chunk: $ => seq($._indented_chunk_start, repeat(choice($._text_line, $._newline)), $._block_close, optional($.block_continuation)),
 
         // A fenced code block. Fenced code blocks are mainly handled by the external scanner. In
         // case of backtick code blocks the external scanner also checks that the info string is
@@ -207,7 +208,7 @@ export default grammar({
                 $._block_close,
             ),
         )),
-        code_fence_content: $ => repeat1(choice($._newline, seq($._line, choice($._newline, $._eof)))),
+        code_fence_content: $ => repeat1(choice($._newline, seq($._text_line, choice($._newline, $._eof)))),
         info_string: $ => choice(
             seq($.language, repeat(choice($._line, $.backslash_escape, $.entity_reference, $.numeric_character_reference))),
             seq(
@@ -223,59 +224,23 @@ export default grammar({
         // An HTML block. We do not emit addition nodes relating to the kind or structure or of the
         // html block as this is best done using language injections and a proper html parsers.
         //
-        // See the `build_html_block` function for more information.
-        // See the spec for the different kinds of html blocks.
+        // The external scanner finds the start and the end, and closes the block after the line
+        // with the end.
         //
-        // https://github.github.com/gfm/#html-blocks
-        html_block: $ => prec(1, choice(
-            $._html_block_1,
-            $._html_block_2,
-            $._html_block_3,
-            $._html_block_4,
-            $._html_block_5,
-            $._html_block_6,
-            $._html_block_7,
-        )),
-        _html_block_1: $ => build_html_block($,
-            // new RegExp(
-            //     '[ \t]*<' + regex_case_insensitive_list(HTML_TAG_NAMES_RULE_1) + '([\\r\\n]|[ \\t>][^<\\r\\n]*(\\n|\\r\\n?)?)'
-            // ),
-            $._html_block_1_start,
-            $._html_block_1_end,
-            true
-        ),
-        _html_block_2: $ => build_html_block($, $._html_block_2_start, '-->', true),
-        _html_block_3: $ => build_html_block($, $._html_block_3_start, '?>', true),
-        // `$._line` would also match the closing `>`
-        _html_block_4: $ => build_html_block(
-            $,
-            $._html_block_4_start,
-            '>',
-            true,
-            choice($._word, $._whitespace, common.punctuation_without($, ['>']))
-        ),
-        _html_block_5: $ => build_html_block($, $._html_block_5_start, ']]>', true),
-        _html_block_6: $ => build_html_block(
-            $,
-            $._html_block_6_start,
-            seq($._newline, $._blank_line),
-            true
-        ),
-        _html_block_7: $ => build_html_block(
-            $,
-            $._html_block_7_start,
-            seq($._newline, $._blank_line),
-            false
+        // https://spec.commonmark.org/0.31.2/#html-blocks
+        html_block: $ => seq(
+            $._html_block_start,
+            repeat(choice($._text_line, $._newline)),
+            $._block_close,
+            optional($.block_continuation),
         ),
 
         // A link reference definition. We need to make sure that this is not mistaken for a
-        // paragraph or indented chunk. The `$._no_indented_chunk` token is used to tell the
-        // external scanner not to allow indented chunks when the `$.link_title` of the link
-        // reference definition would be valid.
+        // paragraph. See `$._no_text_line` in the externals.
         //
         // https://github.github.com/gfm/#link-reference-definitions
         link_reference_definition: $ => prec.dynamic(PRECEDENCE_LEVEL_LINK, seq(
-            optional($._whitespace),
+            optional(seq($._whitespace, optional($._no_text_line))),
             $.link_label,
             ':',
             optional(seq(optional($._whitespace), optional(seq($._soft_line_break, optional($._whitespace))))),
@@ -285,34 +250,31 @@ export default grammar({
                     seq($._whitespace, optional(seq($._soft_line_break, optional($._whitespace)))),
                     seq($._soft_line_break, optional($._whitespace)),
                 ),
-                optional($._no_indented_chunk),
+                optional($._no_text_line),
                 $.link_title
             ))),
             choice($._newline, $._soft_line_break, $._eof),
         )),
-        _text_inline_no_link: $ => choice($._text_word, $._whitespace, common.punctuation_without($, ['[', ']'])),
+        _text_inline_no_link: $ => choice(
+            $._text_word,
+            $._whitespace,
+            common.punctuation_without($, ['[', ']']),
+            $._no_text_line
+        ),
 
-        // A paragraph. The parsing tactic for deciding when a paragraph ends is as follows:
-        // on every newline inside a paragraph a conflict is triggered manually using
-        // `$._split_token` to split the parse state into two branches.
-        //
-        // One of them - the one that also contains a `$._soft_line_break_marker` will try to
-        // continue the paragraph, but we make sure that the beginning of a new block that can
-        // interrupt a paragraph can also be parsed. If this is the case we know that the paragraph
-        // should have been closed and the external parser will emit an `$._error` to kill the parse
-        // branch.
-        //
-        // The other parse branch consideres the paragraph to be over. It will be killed if no valid new
-        // block is detected before the next newline. (For example it will also be killed if a indented
-        // code block is detected, which cannot interrupt paragraphs).
-        //
-        // Either way, after the next newline only one branch will exist, so the ammount of branches
-        // related to paragraphs ending does not grow.
+        // A paragraph. At every line ending, the external scanner looks at the next line. It emits a
+        // `$._soft_line_ending` if the paragraph goes on, and a `$._line_ending` if it ends at a blank
+        // line, at the end of the parent block, or at a block that can interrupt a paragraph.
         //
         // https://github.github.com/gfm/#paragraphs
-        paragraph: $ => seq(alias(repeat1(choice($._paragraph_line, $._soft_line_break)), $.inline), choice($._newline, $._eof)),
-        // A paragraph can start like a link label, so it has to accept the same tokens
+        paragraph: $ => seq(
+            alias($._paragraph_content, $.inline),
+            choice($._newline, $._eof)
+        ),
+        _paragraph_content: $ => seq(optional($._paragraph_start), repeat1(choice($._paragraph_line, $._soft_line_break))),
+        // If a paragraph can also be a link reference definition, it starts with the same tokens
         _paragraph_line: $ => prec.right(repeat1(choice(
+            $._text_line,
             $._word,
             $._whitespace,
             common.punctuation_without($, []),
@@ -414,6 +376,7 @@ export default grammar({
             $._eof, // an empty list item at the end of the input
             common.EXTENSION_TASK_LIST ? prec(1, seq(
                 choice($.task_list_marker_checked, $.task_list_marker_unchecked),
+                optional($._no_text_line),
                 $._whitespace,
                 $.paragraph,
                 repeat($._block)
@@ -595,23 +558,17 @@ export default grammar({
         $._fenced_code_block_end_backtick,
         $._fenced_code_block_end_tilde,
 
-        $._html_block_1_start,
-        $._html_block_1_end,
-        $._html_block_2_start,
-        $._html_block_3_start,
-        $._html_block_4_start,
-        $._html_block_5_start,
-        $._html_block_6_start,
-        $._html_block_7_start,
+        $._html_block_start, // zero width
 
         // Similarly this is used if the closing of a block is not decided by the external parser.
         // A `$._block_close` will be emitted at the beginning of the next line. Notice that a
         // `$._block_close` can also get emitted if the parent block closes.
         $._close_block,
 
-        // This is a workaround so the external parser does not try to open indented blocks when
-        // parsing a link reference definition.
-        $._no_indented_chunk,
+        // This is never emitted. It is valid where a paragraph can still turn out to be a link
+        // reference definition or to follow a task list marker, and for the whitespace after the
+        // marker of a heading. Then the external scanner must not take the rest of the line as text.
+        $._no_text_line,
 
         // An `$._error` token is never valid  and gets emmited to kill invalid parse branches. Concretely
         // this is used to decide wether a newline closes a paragraph and together and it gets emitted
@@ -626,6 +583,9 @@ export default grammar({
         $._pipe_table_start,
         $._pipe_table_line_ending,
         $._pipe_table_empty_cell, // zero width, between two pipes
+
+        $._paragraph_start, // zero width
+        $._text_line, // the rest of a line without the whitespace at its end
     ],
     precedences: $ => [
         [$._setext_heading1, $._block],
@@ -640,23 +600,6 @@ export default grammar({
     ],
     extras: $ => [],
 });
-
-// General purpose structure for html blocks. The different kinds mostly work the same but have
-// different openling and closing conditions. Some html blocks may not interrupt a paragraph and
-// have to be marked as such.
-function build_html_block($, open, close, interrupt_paragraph, line = $._line) {
-    return seq(
-        open,
-        repeat(choice(
-            line,
-            $._newline,
-            // The next line can still be part of the parent blocks
-            seq(close, $._close_block, optional($.block_continuation)),
-        )),
-        $._block_close,
-        optional($.block_continuation),
-    );
-}
 
 // An empty list item ends at the second blank line, so there can be more blank lines before the
 // next item.

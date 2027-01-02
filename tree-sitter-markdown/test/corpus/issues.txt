@@ -1001,3 +1001,122 @@ Task list markers inside brackets are not a link label
     (link_reference_definition
       (link_label)
       (link_destination))))
+
+================================================================================
+HTML block 5 ends at `]]>` after any other text
+================================================================================
+<![CDATA[[	]]>
+a
+
+<![CDATA[
+
+[x]]>
+b
+
+--------------------------------------------------------------------------------
+
+(document
+  (section
+    (html_block)
+    (paragraph
+      (inline))
+    (html_block
+      (block_continuation)
+      (block_continuation))
+    (paragraph
+      (inline))))
+
+================================================================================
+Headings with several groups of hashes
+================================================================================
+# a # b # #
+# # #
+# ## a
+# #a #b#
+
+--------------------------------------------------------------------------------
+
+(document
+  (section
+    (atx_heading
+      (atx_h1_marker)
+      (inline)))
+  (section
+    (atx_heading
+      (atx_h1_marker)
+      (inline)))
+  (section
+    (atx_heading
+      (atx_h1_marker)
+      (inline)))
+  (section
+    (atx_heading
+      (atx_h1_marker)
+      (inline))))
+
+================================================================================
+Paragraphs that start like a definition or a task list item
+================================================================================
+[a] b: c
+d
+
+[a]: b c
+[d]: e
+
+[a]:
+
+- [x] [a] b
+- [ ]c
+- [ ]
+
+--------------------------------------------------------------------------------
+
+(document
+  (section
+    (paragraph
+      (inline))
+    (paragraph
+      (inline))
+    (paragraph
+      (inline))
+    (list
+      (list_item
+        (list_marker_minus)
+        (task_list_marker_checked)
+        (paragraph
+          (inline)))
+      (list_item
+        (list_marker_minus)
+        (paragraph
+          (inline)))
+      (list_item
+        (list_marker_minus)
+        (paragraph
+          (inline))))))
+
+================================================================================
+Text lines that look like the end of a code block
+================================================================================
+~~~~
+~~~
+~~ ~
+```
+~~~~ a
+~~~~
+a
+
+--------------------------------------------------------------------------------
+
+(document
+  (section
+    (fenced_code_block
+      (fenced_code_block_delimiter)
+      (block_continuation)
+      (code_fence_content
+        (block_continuation)
+        (block_continuation)
+        (block_continuation)
+        (block_continuation))
+      (fenced_code_block_delimiter))
+    (paragraph
+      (inline))))
