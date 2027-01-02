@@ -221,7 +221,14 @@ export default grammar({
         ),
         _html_block_2: $ => build_html_block($, $._html_block_2_start, '-->', true),
         _html_block_3: $ => build_html_block($, $._html_block_3_start, '?>', true),
-        _html_block_4: $ => build_html_block($, $._html_block_4_start, '>', true),
+        // `$._line` would also match the closing `>`
+        _html_block_4: $ => build_html_block(
+            $,
+            $._html_block_4_start,
+            '>',
+            true,
+            choice($._word, $._whitespace, common.punctuation_without($, ['>']))
+        ),
         _html_block_5: $ => build_html_block($, $._html_block_5_start, ']]>', true),
         _html_block_6: $ => build_html_block(
             $,
@@ -597,11 +604,11 @@ export default grammar({
 // General purpose structure for html blocks. The different kinds mostly work the same but have
 // different openling and closing conditions. Some html blocks may not interrupt a paragraph and
 // have to be marked as such.
-function build_html_block($, open, close, interrupt_paragraph) {
+function build_html_block($, open, close, interrupt_paragraph, line = $._line) {
     return seq(
         open,
         repeat(choice(
-            $._line,
+            line,
             $._newline,
             seq(close, $._close_block),
         )),
