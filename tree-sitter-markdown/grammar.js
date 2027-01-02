@@ -462,36 +462,40 @@ export default grammar({
                 optional(alias(':', $.pipe_table_align_right)),
             ),
 
-            pipe_table_row: $ => seq(
-                optional(seq(
+            // An empty cell has to follow a pipe, as a pipe at the start of a row does not end
+            // a cell.
+            pipe_table_row: $ => choice(
+                seq(
                     optional($._whitespace),
                     '|',
-                )),
-                choice(
-                    seq(
-                        repeat1(prec.right(seq(
-                            choice(
-                                seq(
-                                    optional($._whitespace),
-                                    $.pipe_table_cell,
-                                    optional($._whitespace)
-                                ),
-                                alias($._whitespace, $.pipe_table_cell)
-                            ),
-                            '|',
-                        ))),
-                        optional($._whitespace),
-                        optional(seq(
-                            $.pipe_table_cell,
-                            optional($._whitespace)
-                        )),
+                    choice(
+                        seq($._pipe_table_closed_cell, optional($._pipe_table_cells)),
+                        $._pipe_table_last_cell,
                     ),
-                    seq(
-                        optional($._whitespace),
-                        $.pipe_table_cell,
-                        optional($._whitespace)
-                    )
                 ),
+                seq(
+                    $._pipe_table_last_cell,
+                    optional(seq('|', optional($._pipe_table_cells))),
+                ),
+            ),
+            // The rest of a row after a pipe
+            _pipe_table_cells: $ => choice(
+                seq(repeat1($._pipe_table_closed_cell), optional(choice($._whitespace, $._pipe_table_last_cell))),
+                $._whitespace,
+                $._pipe_table_last_cell,
+            ),
+            _pipe_table_closed_cell: $ => seq(
+                choice(
+                    $._pipe_table_last_cell,
+                    alias($._whitespace, $.pipe_table_cell),
+                    alias($._pipe_table_empty_cell, $.pipe_table_cell),
+                ),
+                '|',
+            ),
+            _pipe_table_last_cell: $ => seq(
+                optional($._whitespace),
+                $.pipe_table_cell,
+                optional($._whitespace),
             ),
 
             pipe_table_cell: $ => prec.right(seq(
@@ -598,6 +602,7 @@ export default grammar({
 
         $._pipe_table_start,
         $._pipe_table_line_ending,
+        $._pipe_table_empty_cell, // zero width, between two pipes
     ],
     precedences: $ => [
         [$._setext_heading1, $._block],
