@@ -574,8 +574,12 @@ static uint32_t find_html_tag(Text *t, uint32_t i) {
     return at(t, i) == '>' ? i + 1 : 0;
 }
 
-// See https://help.obsidian.md/Editing+and+formatting/Tags#Tag+format
+// See https://help.obsidian.md/Editing+and+formatting/Tags#Tag+format. There
+// has to be whitespace before the tag, unlike in `https://a.com/#anchor`.
 static uint32_t find_tag(Text *t, uint32_t i) {
+    if (!is_unicode_space(i > 0 ? at(t, i - 1) : t->previous)) {
+        return 0;
+    }
     bool is_number = true;
     for (i++;; i++) {
         int32_t chr = at(t, i);

@@ -19,3 +19,16 @@ Purely numeric tags are forbidden
 
 (inline)
 
+================================================================================
+#224 - Tags only start after whitespace
+================================================================================
+https://example.com/#/settings#privacy a#b
+#c *#d*
+
+--------------------------------------------------------------------------------
+
+(inline
+  (tag)
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter)))
