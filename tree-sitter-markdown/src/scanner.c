@@ -147,6 +147,10 @@ static const uint8_t STATE_MATCHING = 0x1 << 0;
 static const uint8_t STATE_WAS_SOFT_LINE_BREAK = 0x1 << 1;
 // Block should be closed after next line break
 static const uint8_t STATE_CLOSE_BLOCK = 0x1 << 2;
+// The last line break ended a paragraph because this line is the header of a
+// table. The line is still a continuation line of the paragraph, so it can have
+// any indentation, and lack the markers of the open blocks.
+static const uint8_t STATE_TABLE_HEADER = 0x1 << 3;
 
 typedef struct {
     // The fields up to the open blocks are serialized as they are
@@ -194,10 +198,16 @@ static bool all_matched(const Scanner *s) {
     return s->matched == s->open_block_count;
 }
 
+// Whether this line continues a paragraph, so it does not have to match all of
+// the open blocks
+static bool is_continuation_line(const Scanner *s) {
+    return s->state & (STATE_WAS_SOFT_LINE_BREAK | STATE_TABLE_HEADER);
+}
+
 // Whether a block that starts here would interrupt a paragraph, or follow a
 // link reference definition, which is a part of a paragraph as well
 static bool in_paragraph(const Scanner *s) {
-    return s->simulate || (s->state & STATE_WAS_SOFT_LINE_BREAK);
+    return s->simulate || is_continuation_line(s);
 }
 
 static void set_matching(Scanner *s, bool matching) {
@@ -982,7 +992,7 @@ static bool match_blocks(Scanner *s, TSLexer *lexer) {
             break;
         }
         if (!match(s, lexer, s->open_blocks[s->matched])) {
-            if (s->state & STATE_WAS_SOFT_LINE_BREAK) {
+            if (is_continuation_line(s)) {
                 set_matching(s, false);
             }
             break;
@@ -991,7 +1001,7 @@ static bool match_blocks(Scanner *s, TSLexer *lexer) {
         s->matched++;
     }
     if (!found) {
-        if (s->state & STATE_WAS_SOFT_LINE_BREAK) {
+        if (is_continuation_line(s)) {
             return false;
         }
         s->open_block_count--;
@@ -1044,6 +1054,7 @@ static bool scan_line_ending(Scanner *s, TSLexer *lexer,
         return false;
     }
     mark_end(s, lexer);
+    s->state &= ~STATE_TABLE_HEADER;
     if (soft && !(s->state & STATE_CLOSE_BLOCK)) {
         // Look at the next line to see whether the paragraph or table goes on
         s->simulate = true;
@@ -1065,6 +1076,9 @@ static bool scan_line_ending(Scanner *s, TSLexer *lexer,
             }
             s->state |= STATE_WAS_SOFT_LINE_BREAK;
             return emit(lexer, SOFT_LINE_ENDING);
+        }
+        if (lexer->result_symbol == PIPE_TABLE_START) {
+            s->state |= STATE_TABLE_HEADER;
         }
     }
     s->matched = 0;
@@ -1110,7 +1124,10 @@ static bool scan(Scanner *s, TSLexer *lexer, const bool *valid_symbols) {
         if (match_blocks(s, lexer)) {
             return true;
         }
-        // A lazy continuation line is always text
+        // A lazy continuation line is always text, or the header of a table
+        if (s->state & STATE_TABLE_HEADER) {
+            return scan_line(s, lexer, valid_symbols);
+        }
         if (!at_line_end(lexer)) {
             mark_end(s, lexer);
             return parse_text(s, lexer, valid_symbols, lexer->lookahead);
