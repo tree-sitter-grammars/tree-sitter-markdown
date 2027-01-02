@@ -1620,7 +1620,11 @@ static bool scan(Scanner *s, TSLexer *lexer, const bool *valid_symbols) {
             // row. A line with only a `|` ends the table like a blank line.
             bool continues = !lexer->eof(lexer);
             if (continues && valid_symbols[PIPE_TABLE_LINE_ENDING] &&
-                lexer->lookahead == '|') {
+                s->indentation > 3) {
+                // an indented code block
+                continues = false;
+            } else if (continues && valid_symbols[PIPE_TABLE_LINE_ENDING] &&
+                       lexer->lookahead == '|') {
                 continues = !parse_lone_pipe(s, lexer);
             } else if (continues) {
                 bool interrupt_symbols[NUM_TOKEN_TYPES];

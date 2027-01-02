@@ -401,3 +401,24 @@ A row of only dashes does not start another table
       (pipe_table_row
         (pipe_table_cell)
         (pipe_table_cell)))))
+
+================================================================================
+A line indented by more than 3 spaces ends the table
+================================================================================
+| a |
+|---|
+   | b |
+    | c |
+
+--------------------------------------------------------------------------------
+
+(document
+  (section
+    (pipe_table
+      (pipe_table_header
+        (pipe_table_cell))
+      (pipe_table_delimiter_row
+        (pipe_table_delimiter_cell))
+      (pipe_table_row
+        (pipe_table_cell)))
+    (indented_code_block)))
