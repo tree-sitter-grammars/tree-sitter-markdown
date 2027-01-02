@@ -2900,52 +2900,35 @@
       "type": "PREC",
       "value": 1,
       "content": {
-        "type": "SEQ",
+        "type": "CHOICE",
         "members": [
           {
-            "type": "CHOICE",
-            "members": [
-              {
-                "type": "SYMBOL",
-                "name": "_whitespace"
-              },
-              {
-                "type": "BLANK"
-              }
-            ]
+            "type": "SYMBOL",
+            "name": "_html_block_1"
           },
           {
-            "type": "CHOICE",
-            "members": [
-              {
-                "type": "SYMBOL",
-                "name": "_html_block_1"
-              },
-              {
-                "type": "SYMBOL",
-                "name": "_html_block_2"
-              },
-              {
-                "type": "SYMBOL",
-                "name": "_html_block_3"
-              },
-              {
-                "type": "SYMBOL",
-                "name": "_html_block_4"
-              },
-              {
-                "type": "SYMBOL",
-                "name": "_html_block_5"
-              },
-              {
-                "type": "SYMBOL",
-                "name": "_html_block_6"
-              },
-              {
-                "type": "SYMBOL",
-                "name": "_html_block_7"
-              }
-            ]
+            "type": "SYMBOL",
+            "name": "_html_block_2"
+          },
+          {
+            "type": "SYMBOL",
+            "name": "_html_block_3"
+          },
+          {
+            "type": "SYMBOL",
+            "name": "_html_block_4"
+          },
+          {
+            "type": "SYMBOL",
+            "name": "_html_block_5"
+          },
+          {
+            "type": "SYMBOL",
+            "name": "_html_block_6"
+          },
+          {
+            "type": "SYMBOL",
+            "name": "_html_block_7"
           }
         ]
       }
