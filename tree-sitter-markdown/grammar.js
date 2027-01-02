@@ -298,9 +298,9 @@ export default grammar({
             $._line_ending,
             optional($.block_continuation)
         ),
-        _soft_line_break: $ => seq(
-            $._soft_line_ending,
-            optional($.block_continuation)
+        _soft_line_break: $ => choice(
+            seq($._soft_line_ending, optional($.block_continuation)),
+            common.EXTENSION_PIPE_TABLE ? choice() : $._no_pipe_table,
         ),
         _text_word: $ => new RegExp('[^' + PUNCTUATION_CHARACTERS_REGEX + ' \\t\\n\\r]+'),
         _word: $ => choice(
@@ -479,6 +479,10 @@ export default grammar({
         $._pipe_table_start,
         $._pipe_table_line_ending,
         $._pipe_table_empty_cell, // zero width, between two pipes
+
+        // This is never emitted. It is valid at the end of each line of a paragraph if the extension is
+        // disabled, since the external scanner must not end the paragraph at a table then.
+        $._no_pipe_table,
 
         $._paragraph_start, // zero width
         $._text_line, // the rest of a line without the whitespace at its end

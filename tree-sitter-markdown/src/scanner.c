@@ -41,6 +41,7 @@ typedef enum {
     PIPE_TABLE_START,
     PIPE_TABLE_LINE_ENDING,
     PIPE_TABLE_EMPTY_CELL,
+    NO_PIPE_TABLE,
     PARAGRAPH_START,
     TEXT_LINE,
 
@@ -1011,27 +1012,27 @@ static bool match_blocks(Scanner *s, TSLexer *lexer) {
     return emit(lexer, found ? BLOCK_CONTINUATION : BLOCK_CLOSE);
 }
 
-// Whether the paragraph or table goes on in the line that starts here
-static bool is_continued(Scanner *s, TSLexer *lexer, bool table) {
+// Whether the paragraph or table goes on in the next line, which starts here.
+// It ends at a blank line, and at any block that can interrupt a paragraph.
+static bool is_continued(Scanner *s, TSLexer *lexer,
+                         const bool *valid_symbols) {
+    bool table = valid_symbols[PIPE_TABLE_LINE_ENDING];
     if (lexer->eof(lexer)) {
         return false;
     }
-    if (!table) {
-        return !scan_line(s, lexer, paragraph_interrupt_symbols);
-    }
-    // A table ends at the same blocks as a paragraph, but not at the start of
-    // another table, since a row can look like a delimiter row. It also ends at
-    // an indented code block, and at a line with only a `|`.
-    if (s->indentation > 3) {
+    // A table also ends at an indented code block, and at a line with only `|`
+    if (table && s->indentation > 3) {
         return false;
     }
-    if (lexer->lookahead == '|') {
+    if (table && lexer->lookahead == '|') {
         return !parse_lone_pipe(s, lexer);
     }
     bool interrupt_symbols[NUM_TOKEN_TYPES];
     memcpy(interrupt_symbols, paragraph_interrupt_symbols,
            sizeof(interrupt_symbols));
-    interrupt_symbols[PIPE_TABLE_START] = false;
+    // A row can look like the start of another table
+    interrupt_symbols[PIPE_TABLE_START] =
+        !table && !valid_symbols[NO_PIPE_TABLE];
     return !scan_line(s, lexer, interrupt_symbols);
 }
 
@@ -1054,7 +1055,7 @@ static bool scan_line_ending(Scanner *s, TSLexer *lexer,
         bool any_matched = s->matched > 0;
         bool can_continue = !table || all_matched(s);
         s->indentation += skip_spaces(s, lexer);
-        if (is_continued(s, lexer, table) && can_continue) {
+        if (is_continued(s, lexer, valid_symbols) && can_continue) {
             s->matched = 0;
             s->indentation = 0;
             s->column = 0;
