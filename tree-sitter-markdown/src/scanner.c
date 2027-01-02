@@ -1424,6 +1424,12 @@ static bool scan(Scanner *s, TSLexer *lexer, const bool *valid_symbols) {
         return false;
     }
 
+    // Nothing is left to match or to close. An incremental parse can get here
+    // from the end of the old input, which closes blocks without matching them.
+    if (s->matched >= s->open_blocks.size) {
+        s->state &= (~STATE_MATCHING);
+    }
+
     if (!(s->state & STATE_MATCHING)) {
         // Parse any preceeding whitespace and remember its length. This makes a
         // lot of parsing quite a bit easier.
