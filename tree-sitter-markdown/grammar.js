@@ -1,5 +1,5 @@
 // This grammar only concerns the block structure according to the CommonMark Spec
-// (https://spec.commonmark.org/0.30/#blocks-and-inlines)
+// (https://spec.commonmark.org/0.31.2/#blocks-and-inlines)
 // For more information see README.md
 
 /// <reference types="tree-sitter-cli/dsl" />
@@ -10,7 +10,20 @@ const CHECKED_TASK_MARKER = /\[[xX]\]/;
 
 const PRECEDENCE_LEVEL_LINK = common.PRECEDENCE_LEVEL_LINK;
 
-const PUNCTUATION_CHARACTERS_REGEX = '!-/:-@\\[-`\\{-~';
+const PUNCTUATION_CHARACTERS_REGEX = common.PUNCTUATION_CHARACTERS_REGEX;
+
+const LEVELS = [1, 2, 3, 4, 5, 6];
+
+const LIST_MARKERS = ['plus', 'minus', 'star', 'dot', 'parenthesis'];
+
+// Returns an object with a rule for each item. `rule` returns its name and its content.
+function rules_for(items, rule) {
+    return Object.fromEntries(items.map(rule));
+}
+
+function escapes($) {
+    return [$.backslash_escape, $.entity_reference, $.numeric_character_reference];
+}
 
 export default grammar({
     name: 'markdown',
@@ -58,46 +71,15 @@ export default grammar({
             $.link_reference_definition,
             common.EXTENSION_PIPE_TABLE ? $.pipe_table : choice(),
         ),
-        section: $ => choice($._section1, $._section2, $._section3, $._section4, $._section5, $._section6),
-        _section1: $ => prec.right(seq(
-            alias($._atx_heading1, $.atx_heading),
+        // A section is an ATX heading, and everything up to the next one of the same or a higher level
+        section: $ => choice(...LEVELS.map(level => $[`_section${level}`])),
+        ...rules_for(LEVELS, level => [`_section${level}`, $ => prec.right(seq(
+            alias($[`_atx_heading${level}`], $.atx_heading),
             repeat(choice(
-                alias(choice($._section6, $._section5, $._section4, $._section3, $._section2), $.section),
-                $._block_not_section
-            ))
-        )),
-        _section2: $ => prec.right(seq(
-            alias($._atx_heading2, $.atx_heading),
-            repeat(choice(
-                alias(choice($._section6, $._section5, $._section4, $._section3), $.section),
-                $._block_not_section
-            ))
-        )),
-        _section3: $ => prec.right(seq(
-            alias($._atx_heading3, $.atx_heading),
-            repeat(choice(
-                alias(choice($._section6, $._section5, $._section4), $.section),
-                $._block_not_section
-            ))
-        )),
-        _section4: $ => prec.right(seq(
-            alias($._atx_heading4, $.atx_heading),
-            repeat(choice(
-                alias(choice($._section6, $._section5), $.section),
-                $._block_not_section
-            ))
-        )),
-        _section5: $ => prec.right(seq(
-            alias($._atx_heading5, $.atx_heading),
-            repeat(choice(
-                alias($._section6, $.section),
-                $._block_not_section
-            ))
-        )),
-        _section6: $ => prec.right(seq(
-            alias($._atx_heading6, $.atx_heading),
-            repeat($._block_not_section)
-        )),
+                ...LEVELS.filter(l => l > level).map(l => alias($[`_section${l}`], $.section)),
+                $._block_not_section,
+            )),
+        ))]),
 
         // LEAF BLOCKS
 
@@ -111,36 +93,11 @@ export default grammar({
         // parsed using normal tree-sitter rules.
         //
         // https://github.github.com/gfm/#atx-headings
-        _atx_heading1: $ => prec(1, seq(
-            $.atx_h1_marker,
+        ...rules_for(LEVELS, level => [`_atx_heading${level}`, $ => prec(1, seq(
+            $[`atx_h${level}_marker`],
             optional($._atx_heading_content),
-            choice($._newline, $._eof)
-        )),
-        _atx_heading2: $ => prec(1, seq(
-            $.atx_h2_marker,
-            optional($._atx_heading_content),
-            choice($._newline, $._eof)
-        )),
-        _atx_heading3: $ => prec(1, seq(
-            $.atx_h3_marker,
-            optional($._atx_heading_content),
-            choice($._newline, $._eof)
-        )),
-        _atx_heading4: $ => prec(1, seq(
-            $.atx_h4_marker,
-            optional($._atx_heading_content),
-            choice($._newline, $._eof)
-        )),
-        _atx_heading5: $ => prec(1, seq(
-            $.atx_h5_marker,
-            optional($._atx_heading_content),
-            choice($._newline, $._eof)
-        )),
-        _atx_heading6: $ => prec(1, seq(
-            $.atx_h6_marker,
-            optional($._atx_heading_content),
-            choice($._newline, $._eof)
-        )),
+            choice($._newline, $._eof),
+        ))]),
         _atx_heading_content: $ => prec(1, seq(
             optional(choice($._whitespace, $._no_text_line)),
             choice(
@@ -155,16 +112,11 @@ export default grammar({
         // could be parsed using normal tree-sitter rules.
         //
         // https://github.github.com/gfm/#setext-headings
-        _setext_heading1: $ => seq(
+        ...rules_for([1, 2], level => [`_setext_heading${level}`, $ => seq(
             field('heading_content', $.paragraph),
-            $.setext_h1_underline,
+            $[`setext_h${level}_underline`],
             choice($._newline, $._eof),
-        ),
-        _setext_heading2: $ => seq(
-            field('heading_content', $.paragraph),
-            $.setext_h2_underline,
-            choice($._newline, $._eof),
-        ),
+        )]),
 
         // An indented code block. An indented code block is made up of indented chunks and blank
         // lines. The indented chunks are handeled by the external scanner.
@@ -178,48 +130,46 @@ export default grammar({
         // proper.
         //
         // https://github.github.com/gfm/#fenced-code-blocks
-        fenced_code_block: $ => prec.right(choice(
-            seq(
-                alias($._fenced_code_block_start_backtick, $.fenced_code_block_delimiter),
-                optional($._whitespace),
-                optional(field('info_string', $.info_string)),
-                choice(
-                    seq(
-                        $._newline,
-                        optional($.code_fence_content),
-                        optional(seq(alias($._fenced_code_block_end_backtick, $.fenced_code_block_delimiter), $._close_block, choice($._newline, $._eof))),
-                    ),
-                    $._eof,
+        fenced_code_block: $ => prec.right(choice(...['backtick', 'tilde'].map(delimiter => seq(
+            alias($[`_fenced_code_block_start_${delimiter}`], $.fenced_code_block_delimiter),
+            optional($._whitespace),
+            optional(field('info_string', $.info_string)),
+            choice(
+                seq(
+                    $._newline,
+                    optional($.code_fence_content),
+                    optional(seq(
+                        alias($[`_fenced_code_block_end_${delimiter}`], $.fenced_code_block_delimiter),
+                        $._close_block,
+                        choice($._newline, $._eof),
+                    )),
                 ),
-                $._block_close,
+                $._eof,
             ),
-            seq(
-                alias($._fenced_code_block_start_tilde, $.fenced_code_block_delimiter),
-                optional($._whitespace),
-                optional(field('info_string', $.info_string)),
-                choice(
-                    seq(
-                        $._newline,
-                        optional($.code_fence_content),
-                        optional(seq(alias($._fenced_code_block_end_tilde, $.fenced_code_block_delimiter), $._close_block, choice($._newline, $._eof))),
-                    ),
-                    $._eof,
-                ),
-                $._block_close,
-            ),
-        )),
+            $._block_close,
+        )))),
         code_fence_content: $ => repeat1(choice($._newline, seq($._text_line, choice($._newline, $._eof)))),
         info_string: $ => choice(
-            seq($.language, repeat(choice($._line, $.backslash_escape, $.entity_reference, $.numeric_character_reference))),
+            seq($.language, repeat($._info_string_text)),
             seq(
                 repeat1(choice('{', '}')),
-                optional(choice(
-                    seq($.language, repeat(choice($._line, $.backslash_escape, $.entity_reference, $.numeric_character_reference))),
-                    seq($._whitespace, repeat(choice($._line, $.backslash_escape, $.entity_reference, $.numeric_character_reference))),
-                ))
-            )
+                optional(seq(
+                    choice($.language, $._whitespace),
+                    repeat($._info_string_text),
+                )),
+            ),
         ),
-        language: $ => prec.right(repeat1(choice($._word, common.punctuation_without($, ['{', '}', ',']), $.backslash_escape, $.entity_reference, $.numeric_character_reference))),
+        _info_string_text: $ => choice(
+            $._word,
+            $._whitespace,
+            common.punctuation_without($, []),
+            ...escapes($),
+        ),
+        language: $ => prec.right(repeat1(choice(
+            $._word,
+            common.punctuation_without($, ['{', '}', ',']),
+            ...escapes($),
+        ))),
 
         // An HTML block. We do not emit addition nodes relating to the kind or structure or of the
         // html block as this is best done using language injections and a proper html parsers.
@@ -288,7 +238,6 @@ export default grammar({
         // https://github.github.com/gfm/#blank-lines
         _blank_line: $ => seq($._blank_line_start, choice($._newline, $._eof)),
 
-
         // CONTAINER BLOCKS
 
         // A block quote. This is the most basic example of a container block handled by the
@@ -310,53 +259,20 @@ export default grammar({
         // handled by the external scanner.
         //
         // https://github.github.com/gfm/#lists
-        list: $ => prec.right(choice(
-            $._list_plus,
-            $._list_minus,
-            $._list_star,
-            $._list_dot,
-            $._list_parenthesis
-        )),
-        _list_plus: $ => list($, $._list_item_plus),
-        _list_minus: $ => list($, $._list_item_minus),
-        _list_star: $ => list($, $._list_item_star),
-        _list_dot: $ => list($, $._list_item_dot),
-        _list_parenthesis: $ => list($, $._list_item_parenthesis),
-        _list_item_plus: $ => seq(
-            $.list_marker_plus,
+        list: $ => prec.right(choice(...LIST_MARKERS.map(marker => $[`_list_${marker}`]))),
+        // An empty list item ends at the second blank line, so there can be more blank lines before
+        // the next item.
+        ...rules_for(LIST_MARKERS, marker => [`_list_${marker}`, $ => prec.right(seq(
+            alias($[`_list_item_${marker}`], $.list_item),
+            repeat(choice(alias($[`_list_item_${marker}`], $.list_item), $._blank_line)),
+        ))]),
+        ...rules_for(LIST_MARKERS, marker => [`_list_item_${marker}`, $ => seq(
+            $[`list_marker_${marker}`],
             optional($.block_continuation),
             $._list_item_content,
             $._block_close,
-            optional($.block_continuation)
-        ),
-        _list_item_minus: $ => seq(
-            $.list_marker_minus,
             optional($.block_continuation),
-            $._list_item_content,
-            $._block_close,
-            optional($.block_continuation)
-        ),
-        _list_item_star: $ => seq(
-            $.list_marker_star,
-            optional($.block_continuation),
-            $._list_item_content,
-            $._block_close,
-            optional($.block_continuation)
-        ),
-        _list_item_dot: $ => seq(
-            $.list_marker_dot,
-            optional($.block_continuation),
-            $._list_item_content,
-            $._block_close,
-            optional($.block_continuation)
-        ),
-        _list_item_parenthesis: $ => seq(
-            $.list_marker_parenthesis,
-            optional($.block_continuation),
-            $._list_item_content,
-            $._block_close,
-            optional($.block_continuation)
-        ),
+        )]),
         // List items are closed after two consecutive blank lines
         _list_item_content: $ => choice(
             prec(1, seq(
@@ -386,8 +302,6 @@ export default grammar({
             $._soft_line_ending,
             optional($.block_continuation)
         ),
-        // Some symbols get parsed as single tokens so that html blocks get detected properly
-        _line: $ => prec.right(repeat1(choice($._word, $._whitespace, common.punctuation_without($, [])))),
         _text_word: $ => new RegExp('[^' + PUNCTUATION_CHARACTERS_REGEX + ' \\t\\n\\r]+'),
         _word: $ => choice(
             $._text_word,
@@ -396,7 +310,6 @@ export default grammar({
                 /\[[ \t]\]/,
             ) : choice()
         ),
-        // The external scanner emits some characters that should just be ignored.
         _whitespace: $ => /[ \t]+/,
 
         ...(common.EXTENSION_TASK_LIST ? {
@@ -493,10 +406,6 @@ export default grammar({
     },
 
     externals: $ => [
-        // Quite a few of these tokens could maybe be implemented without use of the external parser.
-        // For this the `$._open_block` and `$._close_block` tokens should be used to tell the external
-        // parser to put a new anonymous block on the block stack.
-
         // Block structure gets parsed as follows: After every newline (`$._line_ending`) we try to match
         // as many open blocks as possible. For example if the last line was part of a block quote we look
         // for a `>` at the beginning of the next line. We emit a `$.block_continuation` for each matched
@@ -504,8 +413,8 @@ export default grammar({
         //
         // If we are not able to match all blocks that does not necessarily mean that all unmatched blocks
         // have to be closed. It could also mean that the line is a lazy continuation line
-        // (https://github.github.com/gfm/#lazy-continuation-line, see also `$._split_token` and
-        // `$._soft_line_break_marker` below)
+        // (https://github.github.com/gfm/#lazy-continuation-line). The external scanner knows this from
+        // the `$._soft_line_ending` before it.
         //
         // If a block does get closed (because it was not matched or because some closing token was
         // encountered) we emit a `$._block_close` token
@@ -541,7 +450,7 @@ export default grammar({
 
         // Special tokens for block structure
 
-        // Closing backticks or tildas for a fenced code block. They are used to trigger a `$._close_block`
+        // Closing backticks or tildes for a fenced code block. They are used to trigger a `$._close_block`
         // which in turn will trigger a `$._block_close` at the beginning the following line.
         $._fenced_code_block_end_backtick,
         $._fenced_code_block_end_tilde,
@@ -558,9 +467,8 @@ export default grammar({
         // marker of a heading. Then the external scanner must not take the rest of the line as text.
         $._no_text_line,
 
-        // An `$._error` token is never valid  and gets emmited to kill invalid parse branches. Concretely
-        // this is used to decide wether a newline closes a paragraph and together and it gets emitted
-        // when trying to parse the `$._trigger_error` token in `$.link_title`.
+        // An `$._error` token is never valid and gets emitted to stop an invalid parse branch, when
+        // `$._trigger_error` is valid. This is used for blank lines in a `$.link_title`.
         $._error,
         $._trigger_error,
         $._eof,
@@ -588,12 +496,3 @@ export default grammar({
     ],
     extras: $ => [],
 });
-
-// An empty list item ends at the second blank line, so there can be more blank lines before the
-// next item.
-function list($, item) {
-    return prec.right(seq(
-        alias(item, $.list_item),
-        repeat(choice(alias(item, $.list_item), $._blank_line)),
-    ));
-}
