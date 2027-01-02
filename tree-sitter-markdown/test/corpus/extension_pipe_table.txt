@@ -422,3 +422,30 @@ A line indented by more than 3 spaces ends the table
       (pipe_table_row
         (pipe_table_cell)))
     (indented_code_block)))
+
+================================================================================
+A line of only a pipe after more whitespace in a block quote
+================================================================================
+> | a |
+> |---|
+>   | b |
+>   |
+
+--------------------------------------------------------------------------------
+
+(document
+  (section
+    (block_quote
+      (block_quote_marker)
+      (pipe_table
+        (pipe_table_header
+          (pipe_table_cell))
+        (block_continuation)
+        (pipe_table_delimiter_row
+          (pipe_table_delimiter_cell))
+        (block_continuation)
+        (pipe_table_row
+          (pipe_table_cell))
+        (block_continuation))
+      (paragraph
+        (inline)))))
