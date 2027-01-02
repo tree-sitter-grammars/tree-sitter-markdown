@@ -1054,7 +1054,15 @@ static bool parse_html_block(Scanner *s, TSLexer *lexer,
     }
     advance(s, lexer);
     if (lexer->lookahead == '?' && valid_symbols[HTML_BLOCK_3_START]) {
+        // As for block 2, the `?>` at the end may overlap the start: `<?>`
+        mark_end(s, lexer);
+        uint8_t column = s->column;
         advance(s, lexer);
+        if (lexer->lookahead == '>') {
+            s->column = column;
+        } else {
+            mark_end(s, lexer);
+        }
         lexer->result_symbol = HTML_BLOCK_3_START;
         if (!s->simulate)
             push_block(s, ANONYMOUS);
@@ -1147,7 +1155,8 @@ static bool parse_html_block(Scanner *s, TSLexer *lexer,
             for (size_t i = 0; i < NUM_HTML_TAG_NAMES_RULE_1; i++) {
                 if (strcmp(name, HTML_TAG_NAMES_RULE_1[i]) == 0) {
                     if (starting_slash) {
-                        if (valid_symbols[HTML_BLOCK_1_END]) {
+                        if (valid_symbols[HTML_BLOCK_1_END] &&
+                            lexer->lookahead == '>') {
                             lexer->result_symbol = HTML_BLOCK_1_END;
                             return true;
                         }

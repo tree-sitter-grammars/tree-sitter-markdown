@@ -578,3 +578,39 @@ Valid tags with a slash start an HTML block
     (html_block
       (block_continuation))
     (html_block)))
+
+================================================================================
+HTML block 1 does not end at an incomplete end tag
+================================================================================
+<pre>
+</pre
+
+a
+</pre>
+b
+
+--------------------------------------------------------------------------------
+
+(document
+  (section
+    (html_block
+      (block_continuation)
+      (block_continuation)
+      (block_continuation)
+      (block_continuation))
+    (paragraph
+      (inline))))
+
+================================================================================
+HTML block 3 can end with its start
+================================================================================
+<?>
+a
+
+--------------------------------------------------------------------------------
+
+(document
+  (section
+    (html_block)
+    (paragraph
+      (inline))))
