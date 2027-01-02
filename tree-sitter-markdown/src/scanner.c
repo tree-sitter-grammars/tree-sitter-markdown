@@ -804,13 +804,17 @@ static bool parse_ordered_list_marker(Scanner *s, TSLexer *lexer,
          valid_symbols[LIST_MARKER_DOT] ||
          valid_symbols[LIST_MARKER_PARENTHESIS_DONT_INTERRUPT] ||
          valid_symbols[LIST_MARKER_DOT_DONT_INTERRUPT])) {
-        size_t digits = 1;
-        advance(s, lexer);
+        size_t digits = 0;
+        uint32_t number = 0;
         while (is_ascii_digit(lexer->lookahead)) {
             digits++;
+            if (digits <= 9) {
+                number = number * 10 + (uint32_t)(lexer->lookahead - '0');
+            }
             advance(s, lexer);
         }
-        bool dont_interrupt = digits > 1;
+        // Only lists that start with 1 can interrupt a paragraph
+        bool dont_interrupt = number != 1;
         if (digits <= 9) {
             bool dot = false;
             bool parenthesis = false;
