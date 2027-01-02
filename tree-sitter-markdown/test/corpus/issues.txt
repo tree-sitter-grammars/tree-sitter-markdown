@@ -120,11 +120,13 @@ globalNS.method1(5, 10);
 ================================================================================
 
 * List item
+
     0) Zero
     1) One
     2) Two
 
 * Backwards list
+
     9) Nine
     8) Eight
 
@@ -138,6 +140,7 @@ globalNS.method1(5, 10);
         (paragraph
           (inline)
           (block_continuation))
+        (block_continuation)
         (list
           (list_item
             (list_marker_parenthesis)
@@ -159,6 +162,7 @@ globalNS.method1(5, 10);
         (paragraph
           (inline)
           (block_continuation))
+        (block_continuation)
         (list
           (list_item
             (list_marker_parenthesis)
@@ -341,3 +345,36 @@ b
       (block_continuation))
     (paragraph
       (inline))))
+
+================================================================================
+#257 - Only ordered lists that start with 1 can interrupt a paragraph
+================================================================================
+foo
+2. bar
+0) bar
+10. bar
+---
+
+foo
+1. bar
+2. bar
+
+--------------------------------------------------------------------------------
+
+(document
+  (section
+    (setext_heading
+      (paragraph
+        (inline))
+      (setext_h2_underline))
+    (paragraph
+      (inline))
+    (list
+      (list_item
+        (list_marker_dot)
+        (paragraph
+          (inline)))
+      (list_item
+        (list_marker_dot)
+        (paragraph
+          (inline))))))
