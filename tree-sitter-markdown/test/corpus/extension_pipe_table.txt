@@ -371,3 +371,33 @@ A line of only a pipe after four spaces ends the table
         (pipe_table_cell)
         (pipe_table_cell)))
     (indented_code_block)))
+
+================================================================================
+A row of only dashes does not start another table
+================================================================================
+| a | b |
+|---|---|
+| x | y |
+| - | - |
+| z | - |
+
+--------------------------------------------------------------------------------
+
+(document
+  (section
+    (pipe_table
+      (pipe_table_header
+        (pipe_table_cell)
+        (pipe_table_cell))
+      (pipe_table_delimiter_row
+        (pipe_table_delimiter_cell)
+        (pipe_table_delimiter_cell))
+      (pipe_table_row
+        (pipe_table_cell)
+        (pipe_table_cell))
+      (pipe_table_row
+        (pipe_table_cell)
+        (pipe_table_cell))
+      (pipe_table_row
+        (pipe_table_cell)
+        (pipe_table_cell)))))
