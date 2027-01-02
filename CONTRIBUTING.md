@@ -41,7 +41,8 @@ file.
 
 Tests are located in the `test/corpus` subfolder:
 * `spec.txt` is taken from the examples in the [GFM spec][gfm].
-* `failing.txt` are those examples from the spec that do not pass yet.
+* `failing.txt` are those examples from the spec that do not pass yet. There are
+  none for the inline grammar.
 * `issues.txt` are test cases covering solved issues.
 * `extension_<>.txt` are covering specific extensions. Some of these are also
   taken from the GFM spec.

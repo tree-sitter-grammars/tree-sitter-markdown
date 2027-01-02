@@ -540,7 +540,7 @@ mod tests {
         let code = "\
             # title\n\
             \n\
-            Inline [content].\n\
+            Inline [content] *text*.\n\
         ";
         let mut parser = MarkdownParser::default();
         let tree = parser.parse(code.as_bytes(), None).unwrap();
@@ -570,7 +570,7 @@ mod tests {
         assert_eq!(cursor.depth(), 4);
 
         assert!(cursor.goto_next_sibling());
-        assert_eq!(cursor.node().kind(), ".");
+        assert_eq!(cursor.node().kind(), "emphasis");
         assert_eq!(cursor.depth(), 4);
 
         assert!(cursor.goto_parent());
@@ -605,7 +605,7 @@ mod tests {
         assert_eq!(cursor.depth(), 3);
 
         assert!(cursor.goto_last_child());
-        assert_eq!(cursor.node().kind(), ".");
+        assert_eq!(cursor.node().kind(), "emphasis");
         assert_eq!(cursor.depth(), 4);
 
         assert!(cursor.goto_previous_sibling());
